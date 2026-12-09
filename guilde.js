@@ -201,6 +201,34 @@
     return reste > 0 ? { pret: false, reste, texte: `Prête dans ${duree(reste)}`, titre: `Prête ${quand(d.toISOString())}` }
       : { pret: true, reste: 0, texte: "Prête", titre: "D'après son dernier relevé" };
   }
+  // 1045 (Melvin, 09/12) : les comptes à rebours se refont tant que la page reste ouverte (toutes les 30 s, et au retour sur l'onglet) ; une
+  // recharge qui arrive à son terme passe « prête » d'elle-même. vivant(el, peindre) : peindre() est rappelée tant que el est dans la page.
+  const MINUTEURS = [];
+  let minuterie = null;
+  function rafraichirMinuteurs() {
+    if (document.hidden) return;
+    const t = Date.now();
+    for (let i = MINUTEURS.length - 1; i >= 0; i--) {
+      const x = MINUTEURS[i];
+      if (!x.el.isConnected) { if (t - x.ne > 60000) MINUTEURS.splice(i, 1); continue; }
+      try { x.peindre(); } catch (e) { MINUTEURS.splice(i, 1); }
+    }
+  }
+  function vivant(el, peindre) {
+    MINUTEURS.push({ el, peindre, ne: Date.now() });
+    if (!minuterie) {
+      minuterie = setInterval(rafraichirMinuteurs, 30000);
+      document.addEventListener("visibilitychange", rafraichirMinuteurs);
+    }
+    return el;
+  }
+  // L'état de recharge d'un membre pour une recette (« Prête », « Prête dans 3 h 10 min »), tenu à jour
+  function pastilleRecharge(m, id) {
+    const el = h("span", { class: "gd-recharge" });
+    const peindre = () => { const st = etatRecharge(m, id); el.className = `gd-recharge${st.pret ? " pret" : ""}`; el.title = st.titre; el.textContent = st.texte; };
+    peindre();
+    return vivant(el, peindre);
+  }
 
   // ---------------------------------------------------------------- Les données
   function preparer(d) {
@@ -376,7 +404,7 @@
           h("span", { class: "lv-comp-nom" }, lienWh("item", cid, c.n || `Objet ${cid}`)));
       }))] : null,
       h("div", { class: "lv-bas" }, r.cd ? h("span", { class: "lv-cd" }, `Recharge : ${dureeRecharge(r.cd)}`) : null,
-        st ? h("span", { class: `gd-recharge${st.pret ? " pret" : ""}`, title: st.titre }, st.texte) : null),
+        st ? pastilleRecharge(membre, id) : null),
       quiLigne);
   }
 
@@ -433,18 +461,17 @@
         blocChiffres()),
       h("div", { class: "stack" }, tuilesRubriques(), nouveautes));
   }
-  // Quelques chiffres de l'armurerie : les membres, ceux du niveau 60, les classes en petite barre (un clic sur une classe filtre la liste)
+  // Quelques chiffres de l'armurerie : les membres (Melvin, 09/12 : plus de compte des niveaux 60), les classes en petite barre (un clic sur une classe filtre la liste)
   function blocChiffres() {
     const M = R ? R.membres : [];
     if (!M.length) return null;
-    const n60 = M.filter((p) => p.niveau >= 60).length;
     const compte = new Map();
     for (const p of M) compte.set(p.classe, (compte.get(p.classe) || 0) + 1);
     const classes = [...compte].sort((a, b) => b[1] - a[1] || nomClasse(a[0]).localeCompare(nomClasse(b[0]), "fr"));
     const css = (c) => (CLASSES[c] ? `c-${c}` : "c-inconnue");
     const chiffre = (href, n, mot) => h("a", { class: "gd-chiffre", href }, h("b", {}, n), h("span", {}, mot));
     return h("div", { class: "gd-chiffres" },
-      h("div", { class: "gd-chiffres-ligne" }, chiffre("#/membres", M.length, M.length > 1 ? "membres" : "membre"), chiffre("#/membres", n60, "au niveau 60")),
+      h("div", { class: "gd-chiffres-ligne" }, chiffre("#/membres", M.length, M.length > 1 ? "membres" : "membre")),
       h("div", { class: "gd-classes" },
         h("div", { class: "gd-classes-barre", role: "img", "aria-label": `Les classes de la guilde : ${classes.map(([c, n]) => `${nomClasse(c)} ${n}`).join(", ")}` },
           classes.map(([c, n]) => h("span", { class: css(c), style: { flexGrow: String(n) }, title: `${nomClasse(c)} : ${n}` }))),
@@ -470,10 +497,16 @@
     return L;
   }
   const parRangPerso = (a, b) => (a.rang == null ? 99 : a.rang) - (b.rang == null ? 99 : b.rang) || (b.niveau || 0) - (a.niveau || 0) || a.nom.localeCompare(b.nom, "fr");
+  // 1050 (Melvin, 09/12) : la liste se trie par rang (par défaut), par niveau d'objet ou par nom ; le tri vit dans l'adresse (?tri=ilvl|nom)
+  const TRIS_MEMBRES = [
+    ["", "Rang", parRangPerso],
+    ["ilvl", "Niveau d'objet", (a, b) => (b.ilvl == null ? -1 : b.ilvl) - (a.ilvl == null ? -1 : a.ilvl) || parRangPerso(a, b)],
+    ["nom", "Nom", (a, b) => a.nom.localeCompare(b.nom, "fr") || (a.surnom || "").localeCompare(b.surnom || "", "fr")],
+  ];
   function pageMembres(params) {
     const titre = rubrique("membres").titre;
     setTitre(titre);
-    const tous = listeRoster().sort(parRangPerso);
+    const tous = listeRoster();
     // Melvin (20/11) : pas d'explication sous le titre, seulement un mot quand la liste manque
     const ligne = !R && ERREUR_R ? "La liste des membres n'a pas pu être lue." : null;
     vue.append(fil(h("span", {}, titre)), enteteRubrique("membres", ligne));
@@ -485,7 +518,9 @@
     }
     // L'état des filtres vit dans l'adresse (#/membres?q=…&classe=…) : un lien partagé garde la même vue. Plus de filtre « Niveau 60 »
     // (Melvin, 19/11 : tout le monde finira 60 ; le compte des 60 reste sur l'Accueil le temps du rush)
-    const etat = { q: params.get("q") || "", classe: CLASSES[params.get("classe")] || params.get("classe") === "inconnue" ? params.get("classe") : "" };
+    const etat = { q: params.get("q") || "", classe: CLASSES[params.get("classe")] || params.get("classe") === "inconnue" ? params.get("classe") : "",
+      tri: TRIS_MEMBRES.some(([k]) => k && k === params.get("tri")) ? params.get("tri") : "" };
+    const tris = h("div", { class: "gd-tri", role: "group", "aria-label": "Trier la liste" });
     const classes = [...new Set(tous.map((p) => (CLASSES[p.classe] ? p.classe : "inconnue")))].sort((a, b) => (CLASSES[a] || "~").localeCompare(CLASSES[b] || "~", "fr"));
     const champ = h("input", { type: "search", class: "lv-cherche gd-membres-cherche", value: etat.q, placeholder: "Chercher un nom…", "aria-label": "Chercher un membre par son nom",
       autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
@@ -498,11 +533,14 @@
       const u = new URLSearchParams();
       if (etat.q.trim()) u.set("q", etat.q.trim());
       if (etat.classe) u.set("classe", etat.classe);
+      if (etat.tri) u.set("tri", etat.tri);
       const s = u.toString();
       history.replaceState(null, "", `#/membres${s ? `?${s}` : ""}`);
     }
     function dessiner() {
-      const vus = tous.filter((p) => garde(p));
+      const vus = tous.filter((p) => garde(p)).sort((TRIS_MEMBRES.find(([k]) => k === etat.tri) || TRIS_MEMBRES[0])[2]);
+      fill(tris, h("span", { class: "gd-tri-l" }, "Trier"), TRIS_MEMBRES.map(([k, nom]) => h("button", { type: "button", class: `gd-pastille${etat.tri === k ? " actif" : ""}`,
+        "aria-pressed": String(etat.tri === k), onclick: () => { if (etat.tri === k) return; etat.tri = k; adresse(); dessiner(); const b = [...tris.querySelectorAll("button")][TRIS_MEMBRES.findIndex(([x]) => x === k)]; if (b) b.focus(); } }, nom)));
       const avant = tous.filter((p) => garde(p, "classe"));
       const pastille = (cle, nom, n, css) => h("button", { type: "button", class: `gd-pastille${etat.classe === cle ? " actif" : ""}`, "aria-pressed": String(etat.classe === cle),
         "data-cle": cle, onclick: () => { etat.classe = etat.classe === cle || !cle ? "" : cle; adresse(); dessiner(); } },
@@ -520,7 +558,7 @@
     champ.addEventListener("keydown", (e) => { if (e.key === "Escape" && champ.value) { e.preventDefault(); champ.value = ""; etat.q = ""; adresse(); dessiner(); } });
     dessiner();
     vue.append(h("div", { class: "stack" }, h("section", { class: "frame gd-roster-cadre" },
-      h("div", { class: "gd-roster-outils" }, champ, compte), pastilles, liste)));
+      h("div", { class: "gd-roster-outils" }, champ, compte), pastilles, tris, liste)));
   }
   // Un membre : nom à la couleur de sa classe et surnom, niveau, race et classe, rang, niveau d'objet, puis ses métiers partagés et sa fiche officielle
   function lignePerso(p) {
@@ -783,13 +821,49 @@
     }
     if (!L.length) return null;
     L.sort((a, b) => (b.pretes > 0) - (a.pretes > 0) || a.qui[0].st.reste - b.qui[0].st.reste || a.r.n.localeCompare(b.r.n, "fr"));
-    // Melvin (20/11) : un titre court, rien dessous
+    // Melvin (20/11) : un titre court, rien dessous. Melvin (09/12) : une recette par ligne, ses noms en face ; au-delà de trois, les deux premiers
+    // (les prêtes d'abord) et « +N », qui déplie les autres sous la ligne (un clic sur la ligne aussi)
+    const etat = ({ st, sait }) => (st.pret ? "prête" : sait ? st.texte.replace(/^Prête dans /, "dans ") : "pas relevée");
+    const classeQui = (e) => `gd-recharge${e.st.pret ? " pret" : e.sait ? "" : " inconnue"}`;
+    const pastilleQui = (e, id) => {
+      const txt = document.createTextNode(` · ${etat(e)}`);
+      const el = h("a", { class: classeQui(e), href: lienMembre(e.m, e.x.cle, id), title: e.st.titre }, h("span", { class: classeCss(e.m) }, e.m.nom), txt);
+      return vivant(el, () => { e.st = etatRecharge(e.m, id); el.className = classeQui(e); el.title = e.st.titre; txt.nodeValue = ` · ${etat(e)}`; });
+    };
+    let n = 0;
     return cadre("Liste des CD",
-      h("div", { class: "gd-rch" }, L.map(({ id, r, qui }) => h("div", { class: "gd-rch-ligne" },
-        lienRecette(id, [icone(r.i, "sm", r.k === "spell" ? null : r.q), h("span", { class: `gd-res-nom q-${couleurNom(r)}` }, r.n),
-          h("span", { class: "gd-res-sous" }, `${nomMetier(r.m)} · recharge de ${dureeRecharge(r.cd)}`)], "gd-rch-recette"),
-        h("div", { class: "gd-rch-qui" }, qui.map(({ m, x, st, sait }) => h("a", { class: `gd-recharge${st.pret ? " pret" : sait ? "" : " inconnue"}`, href: lienMembre(m, x.cle, id), title: st.titre },
-          h("span", { class: classeCss(m) }, m.nom), ` · ${st.pret ? "prête" : sait ? st.texte.replace(/^Prête dans /, "dans ") : "pas relevée"}`)))))));
+      h("div", { class: "gd-rch" }, L.map(({ id, r, qui }) => {
+        const vus = qui.length > 3 ? qui.slice(0, 2) : qui, autres = qui.slice(vus.length);
+        const ligne = h("div", { class: "gd-rch-ligne" },
+          lienRecette(id, [icone(r.i, "sm", r.k === "spell" ? null : r.q), h("span", { class: `gd-res-nom q-${couleurNom(r)}` }, r.n),
+            h("span", { class: "gd-res-sous" }, `${nomMetier(r.m)} · recharge de ${dureeRecharge(r.cd)}`)], "gd-rch-recette"),
+          h("div", { class: "gd-rch-qui" }, vus.map((e) => pastilleQui(e, id))));
+        if (!autres.length) return ligne;
+        const cle = `gd-rch-plus-${++n}`;
+        const plus = h("div", { class: "gd-rch-plus", id: cle, hidden: true }, autres.map((e) => pastilleQui(e, id)));
+        // Au survol de « +N », une bulle avec les autres et leur état ; au clic (et au doigt), ils se déplient sous la ligne
+        const classeB = (e) => `gd-rch-b${e.st.pret ? " pret" : e.sait ? "" : " inconnue"}`;
+        const bulle = h("span", { class: "gd-rch-bulle", "aria-hidden": "true" }, autres.map((e) => {
+          const et = h("span", { class: "gd-rch-b-etat" }, etat(e));
+          const el = h("span", { class: classeB(e) }, h("span", { class: classeCss(e.m) }, e.m.nom), et);
+          return vivant(el, () => { e.st = etatRecharge(e.m, id); el.className = classeB(e); et.textContent = etat(e); });
+        }));
+        const bouton = h("button", { type: "button", class: "gd-rch-n", "aria-expanded": "false", "aria-controls": cle },
+          `+${autres.length}`, h("span", { class: "gd-rch-fleche", "aria-hidden": "true" }, "▾"), bulle);
+        const peindreBouton = () => {
+          bouton.classList.toggle("pret", autres.some((e) => etatRecharge(e.m, id).pret));
+          bouton.setAttribute("aria-label", `${pl(autres.length, "autre")} : ${autres.map((e) => `${e.m.nom}, ${etat({ ...e, st: etatRecharge(e.m, id) })}`).join(" ; ")}`);
+        };
+        peindreBouton();
+        vivant(bouton, peindreBouton);
+        const basculer = () => { const ouvrir = plus.hidden; plus.hidden = !ouvrir; bouton.setAttribute("aria-expanded", String(ouvrir)); ligne.classList.toggle("ouverte", ouvrir); };
+        bouton.addEventListener("click", basculer);
+        ligne.classList.add("a-plus");
+        ligne.addEventListener("click", (ev) => { if (!ev.target.closest("a, button")) basculer(); });
+        ligne.querySelector(".gd-rch-qui").append(bouton);
+        ligne.append(plus);
+        return ligne;
+      })));
   }
   function pageMetiers(q, voir) {
     const titre = rubrique("metiers").titre;
@@ -950,7 +1024,7 @@
           return h("a", { class: "gd-qui", href: lienMembre(m, x.cle, id) },
             h("span", { class: "gd-qui-id" }, h("span", { class: `gd-membre-nom ${classeCss(m)}` }, m.nom), h("span", { class: "gd-membre-sous" }, identite(m))),
             pastilleSpe(m, x.cle), barreRang(x, `${nomMetier(x.cle)} : ${x.rang == null ? "?" : x.rang}/${x.max || "?"}`),
-            st ? h("span", { class: `gd-recharge${st.pret ? " pret" : ""}`, title: st.titre }, st.texte) : null,
+            st ? pastilleRecharge(m, id) : null,
             h("span", { class: "gd-membre-vu" }, vu(m)));
         })) : h("p", { class: "muted center" }, "Plus personne ne la connaît dans le carnet."))));
   }
@@ -971,6 +1045,7 @@
   const EQ_GAUCHE = ["HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "SHIRT", "TABARD", "WRIST"];
   const EQ_DROITE = ["HANDS", "WAIST", "LEGS", "FEET", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2"];
   const EQ_ARMES = ["MAIN_HAND", "OFF_HAND", "RANGED"];
+  const FACULTATIFS = new Set(["SHIRT", "TABARD"]);
   const EQ_NOMS = { HEAD: "Tête", NECK: "Cou", SHOULDER: "Épaules", BACK: "Dos", CHEST: "Torse", SHIRT: "Chemise", TABARD: "Tabard", WRIST: "Poignets",
     HANDS: "Mains", WAIST: "Taille", LEGS: "Jambes", FEET: "Pieds", FINGER_1: "Doigt", FINGER_2: "Doigt", TRINKET_1: "Bijou", TRINKET_2: "Bijou",
     MAIN_HAND: "Main droite", OFF_HAND: "Main gauche", RANGED: "À distance" };
@@ -1034,7 +1109,8 @@
       // la liste BiS de sa spé (l'arbre qui a le plus de points, relevé par le robot)
       const spid = B && e.spe && B.armurerie && B.armurerie[p.classe] ? B.armurerie[p.classe][e.spe] : null;
       const spe = spid && B.specs ? B.specs[spid] : null;
-      const col = (L) => h("div", { class: "gd-eq-col" }, L.map((s) => caseEquipement(par.get(s), s, E.region, spe)));
+      // 1044 (Melvin, 09/12) : une chemise ou un tabard absents ne prennent pas de case
+      const col = (L) => h("div", { class: "gd-eq-col" }, L.filter((s) => par.get(s) || !FACULTATIFS.has(s)).map((s) => caseEquipement(par.get(s), s, E.region, spe)));
       const lu = e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
       let bilan = null;
       if (spe) {
