@@ -1196,9 +1196,11 @@
       return h("a", { class: "gd-autre", href: fen ? lienMembre(m, x.cle) : `#/metier/${encodeURIComponent(x.cle)}`, onclick: fen ? ouvrir(x.cle) : null },
         icone(iconeMetier(x.cle), "sm"), nomMetier(x.cle), h("i", {}, x.rang != null ? `${x.rang}/${x.max || "?"}` : "rang inconnu"));
     };
+    // l'aperçu de l'objet (ou du sort) au survol, comme partout ailleurs (Melvin, 09/12)
     const recette = (id, cle, etat) => {
-      const r = D.recettes[id], fen = fenetreDe(cle, id);
-      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, cle, id) : `#/recette/${encodeURIComponent(id)}`, onclick: fen ? ouvrir(cle, id) : null },
+      const r = D.recettes[id], fen = fenetreDe(cle, id), [t, n] = whDe(r, id);
+      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, cle, id) : `#/recette/${encodeURIComponent(id)}`, onclick: fen ? ouvrir(cle, id) : null,
+        "data-wowhead": SURVOL ? cleWh(t, n) : null },
         icone(r.i, "sm", r.k === "spell" ? null : r.q), r.n, etat);
     };
     // 1056 : ses recettes à recharge, les prêtes d'abord
