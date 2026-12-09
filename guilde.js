@@ -503,6 +503,7 @@
     ["ilvl", "Niveau d'objet", (a, b) => (b.ilvl == null ? -1 : b.ilvl) - (a.ilvl == null ? -1 : a.ilvl) || parRangPerso(a, b)],
     ["nom", "Nom", (a, b) => a.nom.localeCompare(b.nom, "fr") || (a.surnom || "").localeCompare(b.surnom || "", "fr")],
   ];
+  const estBanque = (p) => /\b(banque|bank)\b/.test(plat(`${p.nom} ${p.surnom || ""}`));
   function pageMembres(params) {
     const titre = rubrique("membres").titre;
     setTitre(titre);
@@ -551,7 +552,10 @@
         classes.map((c) => pastille(c, c === "inconnue" ? "Inconnue" : CLASSES[c], avant.filter((p) => (CLASSES[p.classe] ? p.classe : "inconnue") === c).length, c === "inconnue" ? "c-inconnue" : `c-${c}`)));
       if (focus != null) { const b = [...pastilles.children].find((x) => x.getAttribute("data-cle") === focus); if (b) b.focus(); }
       fill(compte, vus.length === tous.length ? pl(tous.length, "membre") : `${vus.length} sur ${pl(tous.length, "membre")}`);
-      fill(liste, vus.length ? vus.map(lignePerso) : h("li", { class: "gd-roster-vide" }, h("p", {}, "Aucun membre ne correspond."),
+      // 1051 (Melvin, 09/12) : les persos de banque (« Banque » dans le nom ou le surnom) en bas, à part
+      const banque = vus.filter(estBanque), autres = vus.filter((p) => !estBanque(p));
+      fill(liste, vus.length ? [autres.map(lignePerso), banque.length ? h("li", { class: "gd-roster-sep" }, "Persos de banque", h("b", {}, banque.length)) : null,
+        banque.map(lignePerso)] : h("li", { class: "gd-roster-vide" }, h("p", {}, "Aucun membre ne correspond."),
         h("button", { type: "button", class: "btn ghost", onclick: () => { etat.q = ""; etat.classe = ""; champ.value = ""; adresse(); dessiner(); champ.focus(); } }, "Tout afficher")));
     }
     champ.addEventListener("input", () => { etat.q = champ.value; adresse(); dessiner(); });
@@ -591,7 +595,26 @@
     const rang = (t) => (t.startsWith(mots[0]) ? 0 : t.includes(` ${mots[0]}`) ? 1 : 2);
     const tri = (a, b) => horsNom(a) - horsNom(b) || rang(a.t) - rang(b.t) || a.t.length - b.t.length || a.t.localeCompare(b.t, "fr");
     const S = IX.recherche;
-    return { recettes: S.recettes.filter(ok).sort(tri), composants: S.composants.filter(ok).sort(tri), membres: S.membres.filter(ok).sort(tri), metiers: S.metiers.filter(ok).sort(tri) };
+    return { recettes: S.recettes.filter(ok).sort(tri), composants: S.composants.filter(ok).sort(tri), membres: S.membres.filter(ok).sort(tri), metiers: S.metiers.filter(ok).sort(tri),
+      inconnues: inconnues().filter(ok).sort(tri) };
+  }
+  // 1055 (Melvin, 09/12) : une recette que personne ne connaît répond quand même, d'après le catalogue (toutes les recettes des métiers, lu à la
+  // première recherche) ; une recette du même nom et du même métier qu'une recette connue n'y figure pas
+  let CATALOGUE = null, CATALOGUE_P = null;
+  const chargerCatalogue = () => (CATALOGUE_P = CATALOGUE_P || lire(FICHIERS.catalogue).then((c) => { CATALOGUE = c && c.recettes ? c : { recettes: {} }; }, () => { CATALOGUE = { recettes: {} }; }));
+  function inconnues() {
+    if (!CATALOGUE) return [];
+    if (!IX.inconnues) {
+      const vus = new Set(Object.entries(D.recettes).filter(([id, r]) => r && r.n && IX.quiSait.has(id)).map(([, r]) => `${plat(r.n)}\n${r.m}`));
+      IX.inconnues = [];
+      for (const [id, r] of Object.entries(CATALOGUE.recettes)) {
+        const k = r && r.n ? `${plat(r.n)}\n${r.m}` : null;
+        if (!k || IX.quiSait.has(id) || vus.has(k)) continue;
+        vus.add(k);
+        IX.inconnues.push({ id, r, t: plat(r.n), autour: plat(nomMetier(r.m)) });
+      }
+    }
+    return IX.inconnues;
   }
   function groupe(titre, liste, rendu, limite) {
     if (!liste.length) return null;
@@ -623,16 +646,25 @@
     return h("a", { class: "gd-res", href: `#/metier/${encodeURIComponent(id)}` }, icone(iconeMetier(id), "sm"),
       h("span", { class: "gd-res-txt" }, h("span", { class: "gd-res-nom" }, nomMetier(id)), h("span", { class: "gd-res-sous" }, [pl(L.length, "membre"), idsDuMetier(id).length ? pl(idsDuMetier(id).length, "recette") : null].filter(Boolean).join(" · "))));
   }
+  function resInconnue({ id, r }) {
+    const [t, n] = whDe(r, id);
+    return h("div", { class: "gd-res gd-res-inconnue" }, lienWh(t, n, icone(r.i, "sm", r.k === "spell" ? null : r.q), "gd-res-ic"),
+      h("span", { class: "gd-res-txt" }, lienWh(t, n, r.n, `gd-res-nom q-${couleurNom(r)}`), h("span", { class: "gd-res-sous" }, nomMetier(r.m))),
+      h("span", { class: "gd-res-qui" }, "personne"));
+  }
   function dessinerResultats(el, texte) {
+    el.dataset.q = texte;
+    if (!CATALOGUE && plat(texte).trim().length >= 2) chargerCatalogue().then(() => { if (el.isConnected && el.dataset.q === texte) { dessinerResultats(el, texte); infobulles(); } });
     const R = chercher(texte);
     if (!R) {
       fill(el, texte.trim() ? h("p", { class: "gd-aide" }, "Encore une lettre…") : null);
       return;
     }
-    const total = R.recettes.length + R.composants.length + R.membres.length + R.metiers.length;
+    const total = R.recettes.length + R.composants.length + R.membres.length + R.metiers.length + R.inconnues.length;
     if (!total) { fill(el, h("p", { class: "gd-aucun" }, `Personne dans la guilde ne connaît « ${texte.trim()} » pour l'instant.`)); return; }
     fill(el,
       groupe("Recettes", R.recettes, resRecette, 12),
+      groupe("Personne dans la guilde", R.inconnues, resInconnue, 6),
       groupe("Composants", R.composants, resComposant, 5),
       groupe("Membres", R.membres, ({ m }) => ligneMembre(m), 8),
       groupe("Métiers", R.metiers, resMetier, 12));
@@ -907,11 +939,11 @@
       if (e.type === "arrivee") { G.push({ type: "arrivee", jour, qui: e.qui }); continue; }
       const id = e.r != null ? String(e.r) : null;
       // Une recette de bas niveau (compétence requise sous site.json > nouveautes.competenceMin) n'est une nouveauté que si elle est propre
-      // à Forever (fv, à partir de nouveautes.foreverMin : pas les babioles de départ) ou BiS pour au moins une spé (bis : pièce des listes
-      // pré-raid et raid, ou enchantement conseillé ; guilde.py > recettes_bis)
+      // à Forever (fv, à partir de nouveautes.foreverMin : pas les babioles de départ). 1052 (Melvin, 09/12) : plus de passe-droit pour les
+      // recettes de nos listes BiS, le site ne juge pas ce qui est meilleur
       const rc = id ? D.recettes[id] : null;
       if (id && !rc) continue;  // une recette que le carnet ne sait pas nommer n'est pas une nouveauté lisible
-      if (rc && rc.s != null && rc.s < CFG.nouveautesMin && !rc.bis && !(rc.fv && rc.s >= CFG.nouveautesForeverMin)) continue;
+      if (rc && rc.s != null && rc.s < CFG.nouveautesMin && !(rc.fv && rc.s >= CFG.nouveautesForeverMin)) continue;
       const m = e.m || (id && D.recettes[id] ? D.recettes[id].m : null);
       const cle = `${jour}\n${e.qui}\n${m}`;
       let g = parCle.get(cle);
@@ -1108,11 +1140,12 @@
     const { p, m, homonymes } = t;
     const qui = p || m;
     setTitre(qui.nom);
-    const artisanat = m ? m.metiers.filter(avecRecettes) : [];
-    const autres = m ? m.metiers.filter((x) => !artisanat.includes(x)) : [];
+    const tousMetiers = m ? ordreMetiers(m.metiers) : [];
+    const artisanat = tousMetiers.filter(avecRecettes);
     const officielle = p ? adresseOfficielle(p.armurerie) : null;
     const fait = (titre, valeur) => (valeur != null && valeur !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, titre), h("dd", {}, valeur)) : null);
     const vuLe = m ? quand(m.vu || m.maj) : null;
+    const page = h("div", { class: "lv-page" });
     vue.append(filMembres(h("span", {}, qui.nom)),
       h("section", { class: "frame gd-entete" },
         h("div", { class: "gd-tete-membre" }, h("h1", { class: classeCss(qui) }, qui.nom), p && p.surnom ? h("span", { class: "gd-tete-surnom" }, p.surnom) : null,
@@ -1124,9 +1157,7 @@
           officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null) : null,
         homonymes.length ? h("p", { class: "gd-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
           homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
-        autres.length ? h("div", { class: "gd-autres" }, h("span", {}, artisanat.length ? "Ses autres métiers :" : "Ses métiers :"), autres.map((x) => h("a", { class: "gd-autre", href: `#/metier/${encodeURIComponent(x.cle)}` },
-          icone(iconeMetier(x.cle), "sm"), nomMetier(x.cle), h("i", {}, x.rang != null ? `${x.rang}/${x.max || "?"}` : "rang inconnu"),
-          RECOLTE.has(x.cle) ? null : h("i", {}, "· recettes pas encore relevées")))) : null));
+        m ? metiersDuMembre(m, tousMetiers, artisanat, () => page) : null));
     // 20/11 : son équipement, lu sur l'armurerie officielle (un membre de l'armurerie seulement)
     if (p && p.armurerie) vue.append(blocEquipement(p));
     if (!m) {
@@ -1140,7 +1171,70 @@
         : "Aucun métier relevé pour l'instant."));
       return;
     }
-    vue.append(h("div", { class: "lv-page" }, fenetreMembre(m, artisanat, params[1], params[2])));
+    page.append(fenetreMembre(m, artisanat, params[1], params[2]));
+    vue.append(page);
+  }
+
+  // Melvin (09/12) : tous les métiers d'un membre, les principaux puis les secondaires (Cuisine, Pêche, Secourisme) ; un métier qui a des recettes
+  // ouvre sa fenêtre plus bas, sur place, les autres la page du métier. Puis ses recharges (1056, tenues à jour) et ses dernières recettes apprises
+  // (1057, d'après l'historique ; pas celles avec lesquelles il est arrivé dans le carnet).
+  const SECONDAIRES = new Set(["cooking", "fishing", "firstaid"]);
+  const ordreMetiers = (L) => [...L].sort((a, b) => SECONDAIRES.has(a.cle) - SECONDAIRES.has(b.cle) || (b.rang ?? -1) - (a.rang ?? -1) || ORDRE.indexOf(a.cle) - ORDRE.indexOf(b.cle));
+  function metiersDuMembre(m, tous, artisanat, page) {
+    const ouvrir = (cle, id) => (ev) => {
+      const el = page();
+      if (!el || !el.isConnected || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      fill(el, fenetreMembre(m, artisanat, cle, id));
+      history.replaceState(null, "", lienMembre(m, cle, ...(id ? [id] : [])));
+      infobulles();
+      el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    };
+    const fenetreDe = (cle, id) => artisanat.find((a) => a.cle === cle && (!id || a.recettes.includes(id)));
+    const metier = (x) => {
+      const fen = artisanat.includes(x);
+      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, x.cle) : `#/metier/${encodeURIComponent(x.cle)}`, onclick: fen ? ouvrir(x.cle) : null },
+        icone(iconeMetier(x.cle), "sm"), nomMetier(x.cle), h("i", {}, x.rang != null ? `${x.rang}/${x.max || "?"}` : "rang inconnu"));
+    };
+    const recette = (id, cle, etat) => {
+      const r = D.recettes[id], fen = fenetreDe(cle, id);
+      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, cle, id) : `#/recette/${encodeURIComponent(id)}`, onclick: fen ? ouvrir(cle, id) : null },
+        icone(r.i, "sm", r.k === "spell" ? null : r.q), r.n, etat);
+    };
+    // 1056 : ses recettes à recharge, les prêtes d'abord
+    const sait = !!(m.recharges && typeof m.recharges === "object");
+    const cds = tous.flatMap((x) => x.recettes.filter((id) => D.recettes[id] && D.recettes[id].cd).map((id) => ({ cle: x.cle, id })));
+    cds.sort((a, b) => etatRecharge(m, a.id).reste - etatRecharge(m, b.id).reste || D.recettes[a.id].n.localeCompare(D.recettes[b.id].n, "fr"));
+    const etatCd = (id) => {
+      const el = h("i", {});
+      const peindre = () => {
+        const st = etatRecharge(m, id);
+        el.className = st.pret ? "pret" : "";
+        el.title = st.titre;
+        el.textContent = st.pret ? "prête" : sait ? st.texte.replace(/^Prête dans /, "dans ") : "pas relevée";
+      };
+      peindre();
+      return vivant(el, peindre);
+    };
+    // 1057 : ses dernières recettes apprises, le jour de son arrivée dans le carnet mis à part
+    const arrive = new Set(D.historique.filter((e) => e.type === "arrivee" && e.qui === m.nom).map((e) => String(e.date || "").slice(0, 10)));
+    const appris = [], vues = new Set();
+    for (const e of D.historique) {
+      const jour = /^\d{4}-\d{2}-\d{2}/.test(String(e.date || "")) ? String(e.date).slice(0, 10) : null;
+      const id = e.r != null ? String(e.r) : null;
+      if (e.type !== "recette" || e.qui !== m.nom || !id || !jour || arrive.has(jour) || !D.recettes[id] || vues.has(id)) continue;
+      vues.add(id);
+      appris.push({ id, cle: e.m || D.recettes[id].m, jour });
+    }
+    appris.sort((a, b) => b.jour.localeCompare(a.jour));
+    const ligne = (titre, L) => (L.length ? h("div", { class: "gd-mt-ligne" }, h("span", { class: "gd-mt-titre" }, titre), h("div", { class: "gd-mt-liste" }, L)) : null);
+    const blocs = [
+      ligne("Métiers principaux", tous.filter((x) => !SECONDAIRES.has(x.cle)).map(metier)),
+      ligne("Métiers secondaires", tous.filter((x) => SECONDAIRES.has(x.cle)).map(metier)),
+      ligne("Recharges", cds.map(({ cle, id }) => recette(id, cle, etatCd(id)))),
+      ligne("Dernières recettes", appris.slice(0, 5).map(({ id, cle, jour }) => recette(id, cle, h("i", { title: dateComplete(jour) }, ilYa(jour))))),
+    ].filter(Boolean);
+    return blocs.length ? h("div", { class: "gd-mt" }, blocs) : null;
   }
 
   function fenetreMembre(m, artisanat, cleVoulue, idVoulu) {
