@@ -816,6 +816,10 @@ a.lv-titre-nom:hover { color: var(--turquoise-vif); text-decoration: none; }
 .gd-pastille:hover { color: var(--texte); background: var(--survol); border-color: var(--ligne-forte); }
 .gd-pastille.actif { color: var(--turquoise-vif); background: var(--turquoise-voile); border-color: rgba(79, 217, 207, .45); box-shadow: 0 0 16px -6px rgba(79, 217, 207, .55); }
 .gd-pastille.actif b { color: var(--turquoise); }
+/* 1050 : le tri de la liste, sous les classes */
+.gd-tri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.gd-tri-l { margin-right: 4px; font-size: .78rem; color: var(--texte-3); }
+.gd-tri .gd-pastille { min-height: 30px; padding: 0 11px; font-size: .8rem; }
 /* La liste : un tableau sans en-tête (les colonnes s'alignent d'une ligne à l'autre par subgrid), des cartes sous 980 px */
 .gd-roster {
   list-style: none; margin: 0; padding: 0;
@@ -1118,7 +1122,37 @@ kbd {
 .gd-rch-recette .icon { grid-row: span 2; }
 .gd-rch-recette:hover { text-decoration: none; }
 .gd-rch-recette:hover .gd-res-nom { text-decoration: underline; }
-.gd-rch-qui { display: flex; flex-wrap: wrap; gap: 6px; }
+.gd-rch-qui { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+/* Au-delà de trois noms : « +N » déplie les autres sous la ligne, alignés sur la colonne des noms */
+.gd-rch-ligne.a-plus { cursor: pointer; }
+.gd-rch-ligne.ouverte { background: var(--survol); }
+.gd-rch-n { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; font: inherit; font-size: .78rem; font-weight: 600; color: var(--texte-2); background: rgba(255, 255, 255, .04); border: 1px solid var(--ligne-forte); border-radius: 999px; cursor: pointer; transition: filter .2s, border-color .2s; }
+.gd-rch-n:hover { filter: brightness(1.25); }
+.gd-rch-n.pret { color: var(--ok); border-color: rgba(110, 231, 168, .32); }
+.gd-rch-fleche { display: inline-block; transition: transform .2s; }
+.gd-rch-n[aria-expanded="true"] .gd-rch-fleche { transform: rotate(180deg); }
+.gd-rch-plus { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.gd-rch-plus[hidden] { display: none; }
+/* La bulle de « +N » : sous le bouton, calée à droite ; le cadre qui la porte passe devant le suivant (verre = contexte d'empilement) */
+.gd-rch-n { position: relative; }
+.frame:has(.gd-rch-n:hover, .gd-rch-n:focus-visible) { z-index: 3; }
+.gd-rch-bulle {
+  position: absolute; top: calc(100% + 8px); right: -4px; z-index: 5; display: grid; gap: 4px; min-width: 210px; padding: 10px 12px;
+  text-align: left; font-weight: 500; white-space: nowrap; cursor: default; pointer-events: none;
+  background: var(--verre-opaque); border: 1px solid var(--ligne-forte); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .15s, transform .15s, visibility 0s .15s;
+}
+.gd-rch-bulle::before { content: ""; position: absolute; top: -5px; right: 18px; width: 9px; height: 9px; background: #131d35; border: solid var(--ligne-forte); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+@media (hover: hover) {
+  .gd-rch-n[aria-expanded="false"]:hover .gd-rch-bulle, .gd-rch-n[aria-expanded="false"]:focus-visible .gd-rch-bulle { opacity: 1; visibility: visible; transform: none; transition: opacity .15s, transform .15s; }
+}
+.gd-rch-b { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: var(--attente); }
+.gd-rch-b::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+.gd-rch-b.pret { color: var(--ok); }
+.gd-rch-b.inconnue { color: var(--texte-3); }
+.gd-rch-b.inconnue::before { box-shadow: none; }
+.gd-rch-b-etat { margin-left: auto; padding-left: 14px; }
+@media (prefers-reduced-motion: reduce) { .gd-rch-fleche, .gd-rch-bulle { transition: none; } }
 a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .gd-recharge.inconnue { color: var(--texte-3); background: rgba(255, 255, 255, .03); border-color: var(--ligne-forte); }
 .gd-recharge.inconnue::before { box-shadow: none; }
