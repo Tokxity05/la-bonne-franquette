@@ -1142,6 +1142,32 @@
         ench || arme ? h("span", { class: "ar-ench", title: ench || null }, ench) : null,
         x.l || arme ? h("span", { class: "ar-sous" }, x.l ? `Niveau d'objet ${x.l}` : "") : null));
   }
+  // Le rendu officiel (1 600 × 1 200, fond transparent) dans une figure carrée. Melvin (14/12 : un elfe de la nuit coupé, « que ça ne se reproduise
+  // sur aucun membre ») : la même fenêtre pour tous (de 15 à 88 % de la hauteur, sur 9 rendus de toutes les races le perso tient entre 25 et 83 %),
+  // les pieds au même sol, une même échelle ; agrandie seulement si le perso mesuré par le robot (fiche.cadre, arme comprise) en dépasse
+  const RATIO_RENDU = 1600 / 1200, RATIO_FIGURE = 1, MARGE_RENDU = 0.03;
+  function fenetreRendu(c) {
+    const ok = Array.isArray(c) && c.length === 4 && c.every((v) => Number.isFinite(v)) && c[2] > c[0] && c[3] > c[1];
+    let haut = 0.15, bas = 0.88;
+    const cx = ok ? (c[0] + c[2]) / 2 : 0.5;
+    if (ok) { haut = Math.min(haut, c[1] - MARGE_RENDU); bas = Math.max(bas, c[3] + MARGE_RENDU); }
+    let v = bas - haut;
+    // la largeur montrée = v × RATIO_FIGURE / RATIO_RENDU de celle de l'image
+    if (ok) {
+      const large = (Math.max(cx - c[0], c[2] - cx) + MARGE_RENDU) * 2 * RATIO_RENDU / RATIO_FIGURE;
+      if (large > v) { haut -= large - v; v = large; }
+    }
+    const pieds = ok ? c[3] : 0.815;
+    return { v, haut, cx, sol: (pieds - haut) / v };
+  }
+  function figureRendu(src, cadre) {
+    const { v, haut, cx, sol } = fenetreRendu(cadre);
+    const largeur = RATIO_RENDU / (RATIO_FIGURE * v);  // largeur de l'image / largeur de la figure
+    return h("div", { class: "ar-figure", style: `--sol: ${sol.toFixed(4)}` },
+      h("img", { class: "ar-rendu", src, alt: "", decoding: "async",
+        style: { width: `${(largeur * 100).toFixed(2)}%`, left: `${((0.5 - cx * largeur) * 100).toFixed(2)}%`, top: `${(-haut / v * 100).toFixed(2)}%` },
+        onerror() { const x = this.closest(".ar-perso"); if (x) x.classList.add("sans-rendu"); const fig = this.closest(".ar-figure"); if (fig) fig.remove(); } }));
+  }
   function panneauPersonnage(e, f, rg) {
     const niveaux = new Map(((e && e.pieces) || []).filter((x) => x.l).map((x) => [x.id, x.l]));
     const pieces = ((e && e.pieces) || (f && f.pieces) || []).map((x) => (x.l || !niveaux.has(x.id) ? x : { ...x, l: niveaux.get(x.id) }));
@@ -1161,8 +1187,7 @@
       h("div", { class: `ar-perso${rendu ? "" : " sans-rendu"}` },
         col(EQ_GAUCHE, "gauche"),
         h("div", { class: "ar-scene" },
-          // le rendu officiel fait 1 600 × 1 200, le perso au milieu (de 35 à 83 % de la hauteur) : on le cadre sur lui
-          rendu ? h("div", { class: "ar-figure" }, h("img", { class: "ar-rendu", src: rendu, alt: "", decoding: "async", onerror() { const x = this.closest(".ar-perso"); if (x) x.classList.add("sans-rendu"); this.remove(); } })) : null,
+          rendu ? figureRendu(rendu, f.cadre) : null,
           h("div", { class: "ar-armes" }, EQ_ARMES.filter((s) => par.get(s)).map((s) => caseAr(par.get(s), s, rg, "arme")))),
         col(EQ_DROITE, "droite")),
       groupes.length ? h("div", { class: "ar-stats" }, groupes) : null,
@@ -1178,7 +1203,7 @@
           desc ? h("span", { class: "ar-talent-desc" }, desc) : null)))))));
   }
   // Les métiers en tête de la fiche (Melvin, 14/12 : « connaître les métiers du personnage c'était bien, puis en dessous son armurerie ») : le niveau
-  // de chaque métier d'après l'armurerie, ses recharges et ses dernières recettes. Un métier (ou une recette) mène à sa page pour ce membre
+  // de chaque métier d'après l'armurerie et ses recharges. Un métier (ou une recette) mène à sa page pour ce membre
   // (#/membre/<clé>/<métier>[/<recette>], sa fenêtre de recettes) : la fiche n'en montre plus aucune d'office (Melvin, 14/12)
   function metiersDuProfil(o, f) {
     const { m, tousMetiers, artisanat } = o;
@@ -1375,8 +1400,8 @@
   }
 
   // Melvin (09/12) : tous les métiers d'un membre, les principaux puis les secondaires (Cuisine, Pêche, Secourisme) ; un métier qui a des recettes
-  // mène à sa page pour ce membre (#/membre/<clé>/<métier>, sa fenêtre ; 14/12), les autres à la page du métier. Puis ses recharges (1056, tenues à jour) et ses dernières recettes apprises
-  // (1057, d'après l'historique ; pas celles avec lesquelles il est arrivé dans le carnet).
+  // mène à sa page pour ce membre (#/membre/<clé>/<métier>, sa fenêtre ; 14/12), les autres à la page du métier. Puis ses recharges (1056, tenues à jour).
+  // Ses dernières recettes apprises (1057) ne s'y montrent plus (Melvin, 14/12 : « pas utile sur les fiches de membres »).
   const SECONDAIRES = new Set(["cooking", "fishing", "firstaid"]);
   const ordreMetiers = (L) => [...L].sort((a, b) => SECONDAIRES.has(a.cle) - SECONDAIRES.has(b.cle) || (b.rang ?? -1) - (a.rang ?? -1) || ORDRE.indexOf(a.cle) - ORDRE.indexOf(b.cle));
   function metiersDuMembre(m, tous, artisanat, sansMetiers) {
@@ -1408,23 +1433,11 @@
       peindre();
       return vivant(el, peindre);
     };
-    // 1057 : ses dernières recettes apprises, le jour de son arrivée dans le carnet mis à part
-    const arrive = new Set(D.historique.filter((e) => e.type === "arrivee" && e.qui === m.nom).map((e) => String(e.date || "").slice(0, 10)));
-    const appris = [], vues = new Set();
-    for (const e of D.historique) {
-      const jour = /^\d{4}-\d{2}-\d{2}/.test(String(e.date || "")) ? String(e.date).slice(0, 10) : null;
-      const id = e.r != null ? String(e.r) : null;
-      if (e.type !== "recette" || e.qui !== m.nom || !id || !jour || arrive.has(jour) || !D.recettes[id] || vues.has(id)) continue;
-      vues.add(id);
-      appris.push({ id, cle: e.m || D.recettes[id].m, jour });
-    }
-    appris.sort((a, b) => b.jour.localeCompare(a.jour));
     const ligne = (titre, L) => (L.length ? h("div", { class: "gd-mt-ligne" }, h("span", { class: "gd-mt-titre" }, titre), h("div", { class: "gd-mt-liste" }, L)) : null);
     const blocs = [
       sansMetiers ? null : ligne("Métiers principaux", tous.filter((x) => !SECONDAIRES.has(x.cle)).map(metier)),
       sansMetiers ? null : ligne("Métiers secondaires", tous.filter((x) => SECONDAIRES.has(x.cle)).map(metier)),
       ligne("Recharges", cds.map(({ cle, id }) => recette(id, cle, etatCd(id)))),
-      ligne("Dernières recettes", appris.slice(0, 5).map(({ id, cle, jour }) => recette(id, cle, h("i", { title: dateComplete(jour) }, ilYa(jour))))),
     ].filter(Boolean);
     return blocs.length ? h("div", { class: "gd-mt" }, blocs) : null;
   }
