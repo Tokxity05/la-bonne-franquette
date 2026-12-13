@@ -1218,9 +1218,11 @@
       for (const [k, b] of Object.entries(boutons)) b.classList.toggle("actif", k === sous);
       fill(compte, `${(col.L || []).length} sur ${col.total || (col.L || []).length}`);
       fill(grille, L.length ? L.map((x) => {
-        const [id, nom, q, rendu, niv, famille] = sous === "montures" ? [x[0], x[1], "common", x[2]] : x;
+        const [id, nom, q, rendu, niv, famille, ic] = sous === "montures" ? [x[0], x[1], "common", x[2]] : x;
+        // sans image du jeu (Blizzard n'en a pas pour toutes) : l'icône de la mascotte, sinon un cadre vide
+        const repli = () => h("span", { class: "ar-tuile-img repli" }, ic ? imgIcone(rg, ic, "lg", q) : null);
         return h("div", { class: "ar-tuile" },
-          rendu ? h("img", { class: "ar-tuile-img", src: srcPnj(rg, rendu), alt: "", loading: "lazy", decoding: "async", onerror() { this.classList.add("rate"); } }) : h("span", { class: "ar-tuile-img rate" }),
+          rendu ? h("img", { class: "ar-tuile-img", src: srcPnj(rg, rendu), alt: "", loading: "lazy", decoding: "async", onerror() { this.replaceWith(repli()); } }) : repli(),
           h("span", { class: `ar-tuile-nom${sous === "mascottes" ? ` q-${qualite(q)}` : ""}` }, nom),
           sous === "mascottes" ? h("span", { class: "ar-tuile-sous" }, [niv != null ? `Niveau ${niv}` : null, famille].filter(Boolean).join(" · ")) : null);
       }) : h("p", { class: "ar-vide" }, cherche ? "Rien à ce nom." : sous === "montures" ? "Aucune monture." : "Aucune mascotte."));
