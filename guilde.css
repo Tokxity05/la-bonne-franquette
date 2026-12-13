@@ -1238,18 +1238,18 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-ench { font-size: .78rem; color: var(--q-uncommon); }
 .ar-sous { font-size: .72rem; color: var(--texte-3); }
 
-.ar-scene { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 520px; border-radius: 18px; overflow: hidden;
-  background: radial-gradient(55% 32% at 50% 86%, rgba(79, 217, 207, .22), transparent 70%), radial-gradient(80% 60% at 50% 30%, rgba(120, 150, 230, .10), transparent 70%), rgba(3, 7, 16, .35);
-  border: 1px solid var(--ligne); }
-.ar-scene::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: 74px; height: 20px; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); pointer-events: none; }
-.ar-figure { position: absolute; inset: 0 0 64px; overflow: hidden; z-index: 1; }
-.ar-rendu { position: absolute; left: 50%; top: -62%; height: 190%; width: auto; max-width: none; transform: translateX(-50%); }
+/* La scène : le perso dans une figure carrée (cadrée par guilde.js > figureRendu, son sol en --sol), les armes dessous, jamais sur lui */
+.ar-scene { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(80% 60% at 50% 30%, rgba(120, 150, 230, .10), transparent 70%), rgba(3, 7, 16, .35); border: 1px solid var(--ligne); }
+.ar-figure { position: relative; align-self: end; justify-self: center; width: 100%; max-width: 460px; aspect-ratio: 1; overflow: hidden;
+  background: radial-gradient(48% 20% at 50% calc(var(--sol, .9) * 100%), rgba(79, 217, 207, .24), transparent 70%); }
+.ar-figure::after { content: ""; position: absolute; left: 30%; right: 30%; top: calc(var(--sol, .9) * 100% - 9px); height: 18px; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); pointer-events: none; }
+.ar-rendu { position: absolute; z-index: 1; height: auto; max-width: none; }
 /* les armes : des colonnes égales, alignées ligne à ligne (icône, nom sur deux lignes, enchantement, niveau d'objet) */
-.ar-armes { position: relative; z-index: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 136px); justify-content: center; align-items: start; gap: 6px; padding: 8px; background: linear-gradient(180deg, transparent, rgba(4, 7, 14, .72) 40%); }
+.ar-armes { position: relative; z-index: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 136px); justify-content: center; align-items: start; gap: 6px; padding: 6px 8px 10px; border-top: 1px solid var(--ligne); background: rgba(4, 7, 14, .35); }
 .ar-perso.sans-rendu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ar-perso.sans-rendu .ar-scene { grid-column: 1 / -1; grid-row: 2; min-height: 0; margin-top: 8px; background: none; border: 0; border-top: 1px solid var(--ligne); border-radius: 0; }
-.ar-perso.sans-rendu .ar-scene::after { display: none; }
-.ar-perso.sans-rendu .ar-armes { background: none; }
+.ar-perso.sans-rendu .ar-armes { background: none; border-top: 0; }
 .ar-case.arme { grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; gap: 6px; text-align: center; padding: 6px 4px; }
 .ar-case.arme .ar-txt { width: 100%; }
 .ar-case.arme .ar-nom { font-size: .8rem; line-height: 1.25; height: 2.5em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
@@ -1344,7 +1344,7 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 /* --- Écrans étroits */
 @media (max-width: 1100px) {
   .ar-perso { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ar-scene { grid-column: 1 / -1; grid-row: 1; min-height: 440px; margin-bottom: 12px; }
+  .ar-scene { grid-column: 1 / -1; grid-row: 1; margin-bottom: 12px; }
 }
 @media (max-width: 760px) {
   .ar-hero { grid-template-columns: auto minmax(0, 1fr); }
@@ -1358,7 +1358,6 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
   .ar-reps { grid-template-columns: minmax(0, 1fr); }
   .lv-onglets.ar-onglets { display: flex; flex-wrap: wrap; justify-content: center; width: auto; border-radius: 18px; }
   .ar-onglets .lv-onglet { flex: none; flex-direction: row; min-height: 36px; padding: 6px 13px; font-size: .82rem; border-radius: 999px; }
-  .ar-scene { min-height: 380px; }
   .ar-talents { grid-template-columns: minmax(0, 1fr); }
   .ar-collec-cherche { margin-left: 0; width: 100%; }
 }
