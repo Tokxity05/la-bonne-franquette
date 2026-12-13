@@ -846,19 +846,12 @@ a.lv-titre-nom:hover { color: var(--turquoise-vif); text-decoration: none; }
 /* --------------------------------------------------------------------------
    Un membre
    -------------------------------------------------------------------------- */
-.gd-tete-membre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
-.gd-tete-membre h1 { margin: 0; font-size: 2.7rem; font-weight: 700; overflow-wrap: anywhere; }
-.gd-tete-membre .gd-membre-sous { font-size: .9rem; color: var(--texte-2); }
-.gd-tete-surnom { font-family: var(--font-title); font-size: 1.4rem; font-weight: 600; color: var(--texte-2); overflow-wrap: anywhere; }
 /* Son profil d'après l'armurerie : des cases, et la fiche officielle */
-.gd-profil { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 18px; }
 .gd-faits { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .gd-fait { display: flex; flex-direction: column; min-width: 96px; padding: 8px 14px 9px; background: rgba(150, 180, 235, .045); border: 1px solid var(--ligne); border-radius: 12px; }
 .gd-fait dt { font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); }
 .gd-fait dd { margin: 2px 0 0; font-weight: 600; color: var(--texte); font-variant-numeric: tabular-nums; }
 .gd-officielle-btn { flex: none; }
-.gd-homonymes { margin: 14px 0 0; font-size: .86rem; color: var(--texte-2); }
-.gd-homonymes a { font-weight: 600; }
 .gd-pas-partage { margin: 26px 0 0; text-align: center; color: var(--texte-2); }
 .gd-pas-partage a { font-weight: 500; }
 .gd-autres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; font-size: .88rem; color: var(--texte-2); }
@@ -1023,8 +1016,6 @@ a.lv-titre-nom:hover { color: var(--turquoise-vif); text-decoration: none; }
   .gd-chiffre b { font-size: 2.1rem; }
   .gd-rubrique { padding: 24px 18px 20px; }
   .gd-rubrique .gd-tuile-nom { font-size: 1.6rem; }
-  .gd-tete-membre .gd-tete-surnom { font-size: 1.2rem; }
-  .gd-profil { margin-top: 14px; }
   .gd-fait { flex: 1 1 calc(50% - 4px); min-width: 0; }
   .gd-officielle-btn { width: 100%; }
   .gd-roster-compte { margin-left: 0; }
@@ -1039,7 +1030,7 @@ a.lv-titre-nom:hover { color: var(--turquoise-vif); text-decoration: none; }
   .gd-rec { flex-wrap: wrap; }
   .gd-rec .gd-res-qui { padding-left: 34px; }
   .gd-transp, .gd-points { grid-template-columns: 1fr; }
-  .gd-tete-membre h1, .gd-tete-metier h1 { font-size: 2.1rem; }
+  .gd-tete-metier h1 { font-size: 2.1rem; }
   .gd-tete-metier { gap: 16px; }
   .gd-tete-metier .icon.xl { width: 58px; height: 58px; border-radius: 16px; }
   .gd-res, .gd-rec { row-gap: 2px; }
@@ -1068,7 +1059,7 @@ a.lv-titre-nom:hover { color: var(--turquoise-vif); text-decoration: none; }
   .gd-res-comp .gd-res-ic { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; margin: -5px; }
   .gd-res-comp .gd-res-nom { align-self: flex-start; padding-block: 5px; margin-block: -5px; }
   /* Les liens dans le texte : un remplissage vertical qui agrandit la cible sans écarter les lignes */
-  .gd-fil a, .gd-pied a, .lv-comp-nom a, .lv-nom a, .gd-homonymes a, .gd-pas-partage a, .gd-addon h2 a { padding-block: 8px; }
+  .gd-fil a, .gd-pied a, .lv-comp-nom a, .lv-nom a, .gd-pas-partage a, .gd-addon h2 a { padding-block: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -1212,7 +1203,6 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-hero-droite { display: grid; justify-items: end; gap: 10px; }
 .ar-hero-liens { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; }
 .ar-maj { font-size: .78rem; color: var(--texte-3); }
-.ar-homonymes { grid-column: 1 / -1; margin: 0; }
 
 /* --- Le cadre des onglets */
 .ar-cadre { padding-top: 18px; }
