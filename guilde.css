@@ -1221,9 +1221,10 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-panneau[hidden] { display: none; }
 
 /* --- Personnage : l'équipement autour du perso, comme la fenêtre du jeu */
-.ar-perso { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px) minmax(0, 1fr); gap: 0 18px; align-items: stretch; }
-.ar-col { display: grid; gap: 4px; align-content: start; }
-.ar-case { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 58px; padding: 6px 10px; border-radius: 12px; transition: background-color .2s; }
+.ar-perso { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px) minmax(0, 1fr); gap: 0 18px; align-items: stretch; }
+/* des rangées de même hauteur des deux côtés : la tête face aux mains, quoi qu'il y ait dans chaque case */
+.ar-col { display: grid; grid-auto-rows: 64px; gap: 4px; align-content: start; }
+.ar-case { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; padding: 6px 10px; border-radius: 12px; transition: background-color .2s; }
 .ar-case:hover { background: var(--survol); }
 .ar-case.droite { grid-template-columns: minmax(0, 1fr) auto; text-align: right; }
 .ar-case.droite .ar-ic { order: 2; }
@@ -1232,7 +1233,8 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-ic .icon.lg { width: 44px; height: 44px; border-radius: 9px; }
 .ar-trou { display: inline-block; width: 44px; height: 44px; border: 1px dashed var(--ligne-forte); border-radius: 9px; }
 .ar-txt { min-width: 0; display: grid; gap: 1px; line-height: 1.28; }
-.ar-nom { font-size: .93rem; font-weight: 600; overflow-wrap: anywhere; }
+.ar-nom, .ar-ench, .ar-sous { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-nom { font-size: .93rem; font-weight: 600; }
 .ar-ench { font-size: .78rem; color: var(--q-uncommon); }
 .ar-sous { font-size: .72rem; color: var(--texte-3); }
 
@@ -1242,15 +1244,17 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-scene::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: 74px; height: 20px; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); pointer-events: none; }
 .ar-figure { position: absolute; inset: 0 0 64px; overflow: hidden; z-index: 1; }
 .ar-rendu { position: absolute; left: 50%; top: -62%; height: 190%; width: auto; max-width: none; transform: translateX(-50%); }
-.ar-armes { position: relative; z-index: 2; grid-row: 2; display: flex; justify-content: center; gap: 4px; padding: 8px; background: linear-gradient(180deg, transparent, rgba(4, 7, 14, .72) 40%); }
+/* les armes : des colonnes égales, alignées ligne à ligne (icône, nom sur deux lignes, enchantement, niveau d'objet) */
+.ar-armes { position: relative; z-index: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 136px); justify-content: center; align-items: start; gap: 6px; padding: 8px; background: linear-gradient(180deg, transparent, rgba(4, 7, 14, .72) 40%); }
 .ar-perso.sans-rendu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ar-perso.sans-rendu .ar-scene { grid-column: 1 / -1; grid-row: 2; min-height: 0; margin-top: 8px; background: none; border: 0; border-top: 1px solid var(--ligne); border-radius: 0; }
 .ar-perso.sans-rendu .ar-scene::after { display: none; }
 .ar-perso.sans-rendu .ar-armes { background: none; }
-.ar-case.arme { grid-template-columns: auto; justify-items: center; text-align: center; min-height: 0; padding: 6px; max-width: 33%; }
-.ar-case.arme .ar-txt { font-size: .9em; }
-.ar-case.arme .ar-nom { font-size: .8rem; }
-.ar-case.arme .ar-ench, .ar-case.arme .ar-sous { font-size: .7rem; }
+.ar-case.arme { grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; gap: 6px; text-align: center; padding: 6px 4px; }
+.ar-case.arme .ar-txt { width: 100%; }
+.ar-case.arme .ar-nom { font-size: .8rem; line-height: 1.25; height: 2.5em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.ar-case.arme .ar-ench, .ar-case.arme .ar-sous { font-size: .7rem; min-height: 1.28em; }
+.ar-case.arme .ar-ench { height: 2.56em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 
 /* Les caractéristiques, en petits groupes sous l'équipement */
 .ar-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ligne); }
