@@ -1295,7 +1295,8 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .ar-tuile:hover { border-color: rgba(79, 217, 207, .45); transform: translateY(-2px); }
 .ar-tuile-img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: rgba(3, 7, 16, .5); margin-bottom: 6px;
   -webkit-mask-image: radial-gradient(75% 75% at 50% 45%, #000 55%, transparent 100%); mask-image: radial-gradient(75% 75% at 50% 45%, #000 55%, transparent 100%); }
-.ar-tuile-img.rate { visibility: hidden; }
+.ar-tuile-img.repli { display: grid; place-items: center; }
+.ar-tuile-img.repli .icon { width: 44%; height: auto; aspect-ratio: 1; opacity: .9; }
 .ar-tuile-nom { padding: 0 10px; font-weight: 600; font-size: .9rem; }
 .ar-tuile-nom:not([class*="q-"]) { color: var(--ivoire); }
 .ar-tuile-sous { font-size: .74rem; color: var(--texte-3); }
