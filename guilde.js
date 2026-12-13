@@ -1068,13 +1068,12 @@
   // La clé de l'adresse (lier) ; sinon la même sans accents ni casse ; sinon un nom seul que plusieurs membres portent : le premier, les autres en lien
   function trouverMembre(cle) {
     const k = plat(cle);
-    const homonymes = (nom, f) => listeRoster().filter((p) => plat(p.nom) === plat(nom) && p.cle !== f).sort(parRangPerso);
     const f = FICHES.has(cle) ? cle : [...FICHES.keys()].find((c) => plat(c) === k);
-    if (f) { const x = FICHES.get(f); return { ...x, homonymes: homonymes((x.p || x.m).nom, f) }; }
+    if (f) return FICHES.get(f);
     const L = listeRoster().filter((p) => plat(p.nom) === k).sort(parRangPerso);
     if (!L.length) return null;
     const x = L.find((p) => p.partage) || L[0];
-    return { p: x.horsArmurerie ? null : x, m: x.partage || null, homonymes: L.filter((p) => p !== x) };
+    return { p: x.horsArmurerie ? null : x, m: x.partage || null };
   }
   // ---------------------------------------------------------------- L'équipement d'un membre (data/equipement.json, robot des Membres)
   // 1044 (Melvin, 09/12) : une chemise ou un tabard absents ne prennent pas de case
@@ -1092,7 +1091,8 @@
   const NOMS_SPES = { arms: "Armes", fury: "Fureur", protection: "Protection", holy: "Sacré", retribution: "Vindicte", "beast-mastery": "Maîtrise des bêtes",
     marksmanship: "Précision", survival: "Survie", assassination: "Assassinat", combat: "Combat", subtlety: "Finesse", discipline: "Discipline", shadow: "Ombre",
     elemental: "Élémentaire", enhancement: "Amélioration", restoration: "Restauration", arcane: "Arcanes", fire: "Feu", frost: "Givre", affliction: "Affliction",
-    demonology: "Démonologie", destruction: "Destruction", balance: "Équilibre", "feral-combat": "Combat farouche" };
+    demonology: "Démonologie", destruction: "Destruction", balance: "Équilibre", "feral-combat": "Combat farouche",
+    "elemental-combat": "Élémentaire", "shadow-magic": "Ombre", "fire-magic": "Feu", "frost-magic": "Givre", "arcane-magic": "Arcanes" };  // les noms de l'armurerie (14/12)
   // La clé d'un perso dans equipement.json : son adresse sur l'armurerie (« levieuxpala-titøu »)
   const adresseDe = (p) => p.adresse || (p.armurerie ? decodeURIComponent(String(p.armurerie).split("/").pop() || "") : null);
 
@@ -1284,13 +1284,13 @@
       }))));
   }
   function profilArmurerie(o) {
-    const { p, m, homonymes, officielle, vuLe, params } = o;
+    const { p, m, officielle, vuLe, params } = o;
     const qui = p || m;
-    const zone = h("div", { class: "ar-zone" }, h("section", { class: "frame ar-hero" }, h("div", { class: "ar-hero-id" }, h("h1", { class: classeCss(p) }, p.nom))),
-      h("p", { class: "ar-vide" }, "Lecture de l'armurerie…"));
+    const armurerie = !!(p && p.armurerie);
+    const zone = h("div", { class: "ar-zone" }, h("section", { class: "frame ar-hero" }, h("div", { class: "ar-hero-id" }, h("h1", { class: classeCss(qui) }, qui.nom))));
     chargerEquipement().then(async (E) => {
       const rg = E && E.region;
-      const e = E && E.persos && E.persos[adresseDe(p)];
+      const e = armurerie && E && E.persos ? E.persos[adresseDe(p)] : null;
       const f = e && e.fiche ? await chargerFiche(e.fiche) : null;
       if (!zone.isConnected) return; // la page a changé entre-temps
       const spe = NOMS_SPES[(e && e.spe) || ""] || null;
@@ -1300,20 +1300,19 @@
       const majLe = f && f.maj ? quand(new Date(f.maj * 1000).toISOString()) : e && e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
       const metiers = metiersDuProfil(o, f);
       const hero = h("section", { class: "frame ar-hero" },
-        avatar ? h("img", { class: `ar-avatar b-${p.classe}`, src: avatar, alt: "", decoding: "async", onerror() { this.remove(); } }) : null,
+        avatar ? h("img", { class: `ar-avatar b-${qui.classe}`, src: avatar, alt: "", decoding: "async", onerror() { this.remove(); } }) : null,
         h("div", { class: "ar-hero-id" },
           titre ? h("p", { class: "ar-titre" }, titre) : null,
-          h("h1", { class: classeCss(p) }, p.nom, p.surnom ? h("span", { class: "ar-surnom" }, ` ${p.surnom}`) : null),
-          h("p", { class: "ar-ligne" }, [p.niveau ? `Niveau ${p.niveau}` : null, p.race, h("span", { class: classeCss(p) }, [nomClasse(p.classe), spe].filter(Boolean).join(" ")),
-            nomRang(p.rang)].filter(Boolean).flatMap((x, i) => (i ? [h("span", { class: "ar-point", "aria-hidden": "true" }, "·"), x] : [x])))),
+          h("h1", { class: classeCss(qui) }, qui.nom, p && p.surnom ? h("span", { class: "ar-surnom" }, ` ${p.surnom}`) : null),
+          h("p", { class: "ar-ligne" }, (p ? [p.niveau ? `Niveau ${p.niveau}` : null, p.race, h("span", { class: classeCss(p) }, [nomClasse(p.classe), spe].filter(Boolean).join(" ")),
+            nomRang(p.rang)] : [m.perso && m.perso.niveau ? `Niveau ${m.perso.niveau}` : null, CLASSES[m.classe] ? h("span", { class: classeCss(m) }, CLASSES[m.classe]) : null])
+            .filter(Boolean).flatMap((x, i) => (i ? [h("span", { class: "ar-point", "aria-hidden": "true" }, "·"), x] : [x])))),
         h("div", { class: "ar-hero-droite" },
-          h("dl", { class: "gd-faits" }, fait("Niveau d'objet", e && e.ilvl != null ? String(e.ilvl) : p.ilvl != null ? String(p.ilvl) : null),
+          h("dl", { class: "gd-faits" }, fait("Niveau d'objet", e && e.ilvl != null ? String(e.ilvl) : p && p.ilvl != null ? String(p.ilvl) : null),
             f && f.jcj && f.jcj.vh ? fait("Victoires honorables", nb(f.jcj.vh)) : null,
             f && f.mascottes ? fait("Mascottes", String((f.mascottes.L || []).length)) : null, f && f.montures ? fait("Montures", String((f.montures.L || []).length)) : null),
           h("div", { class: "ar-hero-liens" }, majLe ? h("span", { class: "ar-maj" }, `Armurerie ${majLe}`) : null, vuLe ? h("span", { class: "ar-maj" }, `Addon ${vuLe}`) : null,
-            officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null)),
-        homonymes.length ? h("p", { class: "gd-homonymes ar-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
-          homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
+            officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : !armurerie ? h("span", { class: "ar-maj" }, "Pas sur l'armurerie") : null)),
         metiers);
       // Les onglets qui ont quelque chose à montrer ; l'adresse choisit le premier ouvert (#/membre/<clé>/<onglet>)
       const dessins = {
@@ -1338,6 +1337,7 @@
       };
       const onglets = h("div", { class: "lv-onglets ar-onglets", role: "tablist" }, ids.map((k) => (boutons[k] = h("button", { type: "button", class: "lv-onglet", role: "tab",
         onclick: () => ouvrir(k, true) }, ONGLETS_AR.find((x) => x[0] === k)[1]))));
+      if (!armurerie) { fill(zone, hero); infobulles(); return; }
       fill(zone, hero, h("section", { class: "frame ar-cadre" }, onglets, corps));
       ouvrir(actif, false);
     });
@@ -1354,13 +1354,12 @@
         h("a", { class: "btn", href: "#/membres" }, "Voir les membres"))));
       return;
     }
-    const { p, m, homonymes } = t;
+    const { p, m } = t;
     const qui = p || m;
     setTitre(qui.nom);
     const tousMetiers = m ? ordreMetiers(m.metiers) : [];
     const artisanat = tousMetiers.filter(avecRecettes);
     const officielle = p ? adresseOfficielle(p.armurerie) : null;
-    const fait = (titre, valeur) => (valeur != null && valeur !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, titre), h("dd", {}, valeur)) : null);
     const vuLe = m ? quand(m.vu || m.maj) : null;
     // 14/12 (Melvin : « quand on clique sur un métier, on arrive à sa page ») : #/membre/<clé>/<métier>[/<recette>] = la fenêtre de ce métier pour ce membre
     const metierVu = m && params[1] ? artisanat.find((a) => a.cle === params[1]) : null;
@@ -1370,33 +1369,9 @@
         h("div", { class: "lv-page" }, fenetreMembre(m, artisanat, metierVu.cle, params[2])));
       return;
     }
-    // 14/12 : un membre de l'armurerie a sa fiche complète (ses métiers, puis son armurerie en onglets, comme l'armurerie officielle)
-    if (p && p.armurerie) {
-      vue.append(filMembres(h("span", {}, qui.nom)), profilArmurerie({ p, m, homonymes, tousMetiers, artisanat, officielle, vuLe, params }));
-      return;
-    }
-    vue.append(filMembres(h("span", {}, qui.nom)),
-      h("section", { class: "frame gd-entete" },
-        h("div", { class: "gd-tete-membre" }, h("h1", { class: classeCss(qui) }, qui.nom), p && p.surnom ? h("span", { class: "gd-tete-surnom" }, p.surnom) : null,
-          p ? null : h("span", { class: "gd-membre-sous" }, [identite(m), vu(m)].filter(Boolean).join(" · "))),
-        // D'après l'armurerie : classe, niveau, race, rang, niveau d'objet, et la fiche officielle
-        p ? h("div", { class: "gd-profil" },
-          h("dl", { class: "gd-faits" }, fait("Classe", h("span", { class: classeCss(p) }, nomClasse(p.classe))), fait("Niveau", p.niveau), fait("Race", p.race),
-            fait("Rang", nomRang(p.rang)), fait("Niveau d'objet", p.ilvl), fait("Vu par l'addon", vuLe)),
-          officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null) : null,
-        homonymes.length ? h("p", { class: "gd-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
-          homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
-        m ? metiersDuMembre(m, tousMetiers, artisanat) : null));
-    if (!m) {
-      vue.append(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
-        : ["Il ne partage pas encore ses métiers : ", h("a", { href: lienAddon(ADDON_METIERS) }, `l'addon ${nomAddonMetiers()} ›`)]));
-      return;
-    }
-    if (!artisanat.length) {
-      vue.append(h("p", { class: "muted center", style: { marginTop: "24px" } }, m.metiers.length
-        ? `Aucune recette relevée pour l'instant : il suffit d'ouvrir une fois chacun de ses métiers en jeu, avec l'addon ${nomAddonMetiers()}.`
-        : "Aucun métier relevé pour l'instant."));
-    }
+    // 14/12 : la même fiche pour tous (Melvin : « que tout le monde ait la nouvelle vue ») : ses métiers, puis son armurerie en onglets quand il y
+    // est ; un perso absent de l'armurerie (banque, bas niveau, addon seul) garde l'en-tête et ses métiers
+    vue.append(filMembres(h("span", {}, qui.nom)), profilArmurerie({ p, m, tousMetiers, artisanat, officielle, vuLe, params }));
   }
 
   // Melvin (09/12) : tous les métiers d'un membre, les principaux puis les secondaires (Cuisine, Pêche, Secourisme) ; un métier qui a des recettes
