@@ -8,12 +8,14 @@ Le niveau d'objet que l'armurerie ne donne plus (25/11) se calcule d'après data
 Python standard, aucune dépendance. Les noms des rangs viennent d'ailleurs (data/rangs.json, lus en jeu par l'addon de Tokxity)."""
 import hashlib
 import json
+import struct
 import os
 import re
 import sys
 import time
 import urllib.parse
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -76,6 +78,66 @@ def obtenir(url, corps=None, entetes=None):
     req = urllib.request.Request(url, data=corps, headers=h, method="POST" if corps is not None else "GET")
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read().decode("utf-8", "replace")
+
+
+def octets(url):
+    time.sleep(2)
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r:
+        return r.read()
+
+
+def cadre_png(data):
+    """Le cadre du personnage sur le rendu officiel (PNG 1 600 × 1 200, fond transparent), arme comprise : [gauche, haut, droite, bas] en part de
+    la largeur et de la hauteur, ou None. Seul le canal alpha est déchiffré (un octet sur quatre : les filtres du PNG ne mêlent pas les canaux)."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    i, idat, tete = 8, [], None
+    while i + 8 <= len(data):
+        n, t = struct.unpack(">I4s", data[i:i + 8])
+        if t == b"IHDR":
+            tete = struct.unpack(">IIBBBBB", data[i + 8:i + 21])
+        elif t == b"IDAT":
+            idat.append(data[i + 8:i + 8 + n])
+        i += 12 + n
+    if not tete or tete[2] != 8 or tete[3] != 6 or tete[6] != 0:  # RGBA 8 bits, sans entrelacement
+        return None
+    w, hh = tete[0], tete[1]
+    brut = zlib.decompress(b"".join(idat))
+    pas = w * 4 + 1
+    prec = [0] * w
+    x0, x1, y0, y1 = w, -1, None, None
+    for y in range(hh):
+        f = brut[y * pas]
+        ligne = brut[y * pas + 4:(y + 1) * pas:4]  # l'alpha de chaque pixel
+        a = [0] * w
+        if f == 0:
+            a = list(ligne)
+        elif f == 1:
+            g = 0
+            for x in range(w):
+                g = a[x] = (ligne[x] + g) & 255
+        elif f == 2:
+            a = [(ligne[x] + prec[x]) & 255 for x in range(w)]
+        elif f == 3:
+            g = 0
+            for x in range(w):
+                g = a[x] = (ligne[x] + ((g + prec[x]) >> 1)) & 255
+        elif f == 4:
+            g = c = 0
+            for x in range(w):
+                b = prec[x]
+                pa, pb, pc = abs(b - c), abs(g - c), abs(g + b - 2 * c)
+                g = a[x] = (ligne[x] + (g if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+                c = b
+        prec = a
+        vus = [x for x in range(w) if a[x] > 40]
+        if vus:
+            y0 = y if y0 is None else y0
+            y1 = y
+            x0, x1 = min(x0, vus[0]), max(x1, vus[-1])
+    if y0 is None:
+        return None
+    return [round(x0 / w, 3), round(y0 / hh, 3), round(x1 / w, 3), round(y1 / hh, 3)]
 
 
 def id_requete():
@@ -231,6 +293,20 @@ def relire(adresse, ancienne, avec_onglets):
             relus = True
         except Exception as err:  # un onglet refusé : la fiche garde l'ancienne lecture, on réessaiera
             print(f"  {adresse} (onglets) : {type(err).__name__}")
+    # le cadre du personnage sur son rendu (Melvin, 14/12 : un elfe de la nuit coupé, « que ça ne se reproduise sur aucun membre ») : remesuré quand
+    # l'armurerie a changé (une autre arme, une autre tenue), sinon gardé
+    if fiche.get("rendu"):
+        if ancienne.get("cadre") and ancienne.get("rendu") == fiche["rendu"] and ancienne.get("cadreDe") == fiche.get("maj"):
+            fiche["cadre"], fiche["cadreDe"] = ancienne["cadre"], ancienne.get("cadreDe")
+        else:
+            try:
+                c = cadre_png(octets(f"https://render.worldofwarcraft.com/forever-{REGION}/character/{fiche['rendu']}-main-raw.png"))
+                if c:
+                    fiche["cadre"], fiche["cadreDe"] = c, fiche.get("maj")
+            except Exception as err:  # l'image refusée : le site prend sa marge large
+                print(f"  {adresse} (rendu) : {type(err).__name__}")
+                if ancienne.get("cadre") and ancienne.get("rendu") == fiche["rendu"]:
+                    fiche["cadre"], fiche["cadreDe"] = ancienne["cadre"], ancienne.get("cadreDe")
     if "bg" in fiche:  # les champs de bataille vont avec le rang JcJ
         fiche.setdefault("jcj", {})["bg"] = fiche.pop("bg")
     return pieces, spe, {k: v for k, v in fiche.items() if v not in (None, [], {})}, relus
