@@ -3,6 +3,8 @@
      site.json            RÉDIGÉ : la guilde (nom, court, accroche, présentation), les rubriques de l'accueil et du menu, les addons, le nom des rangs
      data/membres.json    les membres d'après l'armurerie officielle de Blizzard (niveau, race, rang, niveau d'objet, fiche officielle)
      data/guilde.json     les métiers, d'après l'addon Métiers LBF des membres : rangs, recettes connues, recharges, historique, infos de l'addon
+     data/equipement.json et data/fiches/<clé>.json   la fiche de chaque membre sur l'armurerie officielle (équipement, talents, caractéristiques,
+                          métiers, collections, JcJ, réputation), relue toutes les 2 h par le robot des Membres ; lues sur la page d'un membre
    Et le relais (site.json > service, un Worker Cloudflare : service/worker.js) : les codes que les membres collent eux-mêmes (/lbf code en jeu,
    page Envoyer mes métiers) ; une fiche du relais plus récente que guilde.json passe devant tout de suite, ses recettes lues dans data/catalogue.json.
    Une rubrique de plus = une entrée dans site.json > rubriques et sa page dans RUBRIQUES (plus bas) ; un addon de plus = une entrée dans
@@ -11,6 +13,7 @@
      #/                          Accueil de la guilde
      #/membres[?q=…&classe=…]   les membres
      #/membre/<clé>[/<métier>[/<recette>]]   un membre : son profil, puis sa fenêtre de métier s'il partage ses métiers (clé = nom, nom-surnom si deux membres portent le même nom)
+     #/membre/<clé>/<onglet>[/montures]   la fiche d'un membre de l'armurerie, ouverte sur un onglet : talents, metiers, collections, jcj, reputation
      #/metiers[?q=…]             la rubrique Métiers : « Qui sait faire… ? », les métiers, les nouveautés, les derniers membres vus
      #/metiers/envoyer           coller son code (/lbf code) pour apparaître tout de suite
      #/metiers/emplacement/<clé>[/<type>] ce que la guilde sait faire pour un emplacement (tête, torse, armes…) : pièces et enchantements ;
@@ -1074,6 +1077,7 @@
     return { p: x.horsArmurerie ? null : x, m: x.partage || null, homonymes: L.filter((p) => p !== x) };
   }
   // ---------------------------------------------------------------- L'équipement d'un membre (data/equipement.json, robot des Membres)
+  // 1044 (Melvin, 09/12) : une chemise ou un tabard absents ne prennent pas de case
   const EQ_GAUCHE = ["HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "SHIRT", "TABARD", "WRIST"];
   const EQ_DROITE = ["HANDS", "WAIST", "LEGS", "FEET", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2"];
   const EQ_ARMES = ["MAIN_HAND", "OFF_HAND", "RANGED"];
@@ -1091,40 +1095,229 @@
     demonology: "Démonologie", destruction: "Destruction", balance: "Équilibre", "feral-combat": "Combat farouche" };
   // La clé d'un perso dans equipement.json : son adresse sur l'armurerie (« levieuxpala-titøu »)
   const adresseDe = (p) => p.adresse || (p.armurerie ? decodeURIComponent(String(p.armurerie).split("/").pop() || "") : null);
-  function caseEquipement(x, slot, region) {
-    if (!x) return h("div", { class: "gd-eq vide" }, h("span", { class: "gd-eq-ic gd-eq-trou", "aria-hidden": "true" }), h("span", { class: "gd-eq-sous" }, EQ_NOMS[slot] || slot));
-    const q = qualite(x.q);
-    const ic = x.i ? h("img", { class: `icon md qb-${q}`, src: `https://render.worldofwarcraft.com/forever-${region || "eu"}/icons/56/${encodeURIComponent(x.i)}.jpg`, alt: "",
-      loading: "lazy", decoding: "async", onerror() { this.replaceWith(icone(null, "md", q)); } }) : icone(null, "md", q);
-    return h("div", { class: "gd-eq" },
-      lienWh("item", x.id, ic, "gd-eq-ic"),
-      h("div", { class: "gd-eq-txt" },
-        lienWh("item", x.id, x.n || `Objet ${x.id}`, `gd-eq-nom q-${q}`),
-        h("span", { class: "gd-eq-sous" }, [x.l ? `Niv. ${x.l}` : null, x.t || EQ_NOMS[slot]].filter(Boolean).join(" · ")),
-        (x.e || []).map((e) => h("span", { class: "gd-eq-ench" }, e))));
+
+  // ---------------------------------------------------------------- L'armurerie d'un membre (14/12)
+  // Melvin (14/12) : « remonter la même chose que l'armurerie officielle, sans copier-coller, on garde notre identité ». Ce que montre la fiche
+  // officielle (personnage, talents, métiers, collections, JcJ, réputation), à la façon du site, en onglets. Données : data/equipement.json >
+  // persos[adresse] (pièces, niveau d'objet, spé, fiche) et data/fiches/<persos[adresse].fiche>.json, écrits par le robot des Membres (relus toutes les 2 h).
+  const ONGLETS_AR = [["personnage", "Personnage"], ["talents", "Talents"], ["metiers", "Métiers"], ["collections", "Collections"], ["jcj", "JcJ"], ["reputation", "Réputation"]];
+  const FICHES_AR = new Map();
+  const chargerFiche = (cle) => {
+    if (!cle || !/^[0-9a-f]{6,40}$/.test(cle)) return Promise.resolve(null);
+    if (!FICHES_AR.has(cle)) FICHES_AR.set(cle, lire(`data/fiches/${cle}.json`).catch(() => null));
+    return FICHES_AR.get(cle);
+  };
+  const RENDER = "https://render.worldofwarcraft.com";
+  const regionOk = (rg) => (/^[a-z]{2}$/.test(rg || "") ? rg : "eu");
+  const srcRendu = (rg, r, sorte) => (/^\d+\/\d+\/\d+$/.test(r || "") ? `${RENDER}/forever-${regionOk(rg)}/character/${r}-${sorte}` : null);
+  const srcPnj = (rg, id) => `${RENDER}/forever-${regionOk(rg)}/npcs/zoom/creature-display-${Number(id)}.jpg`;
+  function imgIcone(rg, n, taille, q) {
+    if (!Number.isFinite(Number(n)) || !n) return icone(null, taille, q);
+    return h("img", { class: `icon ${taille}${q ? ` qb-${qualite(q)}` : ""}`, src: `${RENDER}/forever-${regionOk(rg)}/icons/56/${Number(n)}.jpg`, alt: "", loading: "lazy",
+      decoding: "async", onerror() { this.replaceWith(icone(null, taille, q)); } });
   }
-  function blocEquipement(p) {
-    const corps = h("div", { class: "gd-eq-corps" }, h("p", { class: "gd-eq-tete" }, "Lecture de l'équipement…"));
-    const bloc = cadre("Équipement", corps);
-    bloc.classList.add("gd-equipement");
-    chargerEquipement().then((E) => {
-      const e = E && E.persos && E.persos[adresseDe(p)];
-      if (!e || !Array.isArray(e.pieces) || !e.pieces.length) {
-        fill(corps, h("p", { class: "gd-eq-tete" }, "Pas encore relu."));
-        return;
-      }
-      const par = new Map(e.pieces.map((x) => [x.s, x]));
-      // 1044 (Melvin, 09/12) : une chemise ou un tabard absents ne prennent pas de case
-      const col = (L) => h("div", { class: "gd-eq-col" }, L.filter((s) => par.get(s) || !FACULTATIFS.has(s)).map((s) => caseEquipement(par.get(s), s, E.region)));
-      const spe = NOMS_SPES[e.spe] || null;
-      const lu = e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
-      fill(corps,
-        h("p", { class: "gd-eq-tete" }, [e.ilvl != null ? ["Niveau d'objet moyen ", h("b", {}, String(e.ilvl))] : null, spe, lu ? `relu ${lu}` : null].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))),
-        h("div", { class: "gd-eq-grille" }, col(EQ_GAUCHE), col(EQ_DROITE)),
-        h("div", { class: "gd-eq-armes" }, EQ_ARMES.map((s) => caseEquipement(par.get(s), s, E.region))));
+  const nb = (v) => (typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : String(v));
+  const enPct = (v) => `${nb(v)} %`;
+  const STATS_AR = [
+    ["Général", [["vie", "Points de vie"], ["mana", "Mana", null, true]]],
+    ["Attributs", [["for", "Force"], ["agi", "Agilité"], ["int", "Intelligence"], ["end", "Endurance"]]],
+    ["Attaque", [["deg", "Dégâts", (v) => `${v[0]} – ${v[1]}`], ["vit", "Vitesse"], ["dps", "Dégâts par seconde"], ["pa", "Puissance d'attaque"], ["crit", "Critique", enPct]]],
+    ["Sorts", [["ps", "Puissance des sorts", null, true], ["regen", "Régénération du mana", null, true]]],
+    ["Défense", [["armure", "Armure"], ["esq", "Esquive", enPct], ["par", "Parade", enPct, true], ["blo", "Blocage", enPct, true]]],
+  ];
+  // L'humeur d'une réputation, aux couleurs du site
+  const HUMEURS = { HATED: "hai", HOSTILE: "hostile", UNFRIENDLY: "inamical", NEUTRAL: "neutre", FRIENDLY: "amical", HONORED: "honore", REVERED: "revere", EXALTED: "exalte" };
+
+  function caseAr(x, slot, rg, cote) {
+    if (!x) return h("div", { class: `ar-case ${cote} vide` }, h("span", { class: "ar-ic ar-trou", "aria-hidden": "true" }), h("div", { class: "ar-txt" }, h("span", { class: "ar-sous" }, EQ_NOMS[slot] || slot)));
+    const q = qualite(x.q);
+    return h("div", { class: `ar-case ${cote}` },
+      lienWh("item", x.id, imgIcone(rg, x.i, "lg", q), "ar-ic"),
+      h("div", { class: "ar-txt" },
+        lienWh("item", x.id, x.n || `Objet ${x.id}`, `ar-nom q-${q}`),
+        (x.e || []).map((e) => h("span", { class: "ar-ench" }, e)),
+        x.l ? h("span", { class: "ar-sous" }, `Niveau d'objet ${x.l}`) : null));
+  }
+  function panneauPersonnage(e, f, rg) {
+    const niveaux = new Map(((e && e.pieces) || []).filter((x) => x.l).map((x) => [x.id, x.l]));
+    const pieces = ((e && e.pieces) || (f && f.pieces) || []).map((x) => (x.l || !niveaux.has(x.id) ? x : { ...x, l: niveaux.get(x.id) }));
+    if (!pieces.length) return h("p", { class: "ar-vide" }, "Pas encore relu.");
+    const par = new Map(pieces.map((x) => [x.s, x]));
+    const col = (L, cote) => h("div", { class: `ar-col ${cote}` }, L.filter((s) => par.get(s) || !FACULTATIFS.has(s)).map((s) => caseAr(par.get(s), s, rg, cote)));
+    const rendu = f ? srcRendu(rg, f.rendu, "main-raw.png") : null;
+    const st = (f && f.stats) || {};
+    const groupes = STATS_AR.map(([titre, L]) => {
+      const lignes = L.filter(([k, , , sansZero]) => st[k] != null && !(sansZero && !st[k]))
+        .map(([k, nom, fmt]) => h("div", { class: "ar-stat" }, h("dt", {}, nom), h("dd", {}, fmt ? fmt(st[k]) : nb(st[k]))));
+      if (titre === "Général" && e && e.ilvl != null) lignes.push(h("div", { class: "ar-stat" }, h("dt", {}, "Niveau d'objet"), h("dd", {}, String(e.ilvl))));
+      return lignes.length ? h("dl", { class: "ar-stats-groupe" }, h("p", { class: "ar-stats-titre" }, titre), lignes) : null;
+    }).filter(Boolean);
+    return [
+      // sans rendu (fiche pas encore relue, image refusée) : les deux colonnes, les armes dessous
+      h("div", { class: `ar-perso${rendu ? "" : " sans-rendu"}` },
+        col(EQ_GAUCHE, "gauche"),
+        h("div", { class: "ar-scene" },
+          // le rendu officiel fait 1 600 × 1 200, le perso au milieu (de 35 à 83 % de la hauteur) : on le cadre sur lui
+          rendu ? h("div", { class: "ar-figure" }, h("img", { class: "ar-rendu", src: rendu, alt: "", decoding: "async", onerror() { const x = this.closest(".ar-perso"); if (x) x.classList.add("sans-rendu"); this.remove(); } })) : null,
+          h("div", { class: "ar-armes" }, EQ_ARMES.filter((s) => par.get(s)).map((s) => caseAr(par.get(s), s, rg, "arme")))),
+        col(EQ_DROITE, "droite")),
+      groupes.length ? h("div", { class: "ar-stats" }, groupes) : null,
+    ];
+  }
+  function panneauTalents(f, rg) {
+    const arbres = (f && f.talents) || [];
+    if (!arbres.length) return h("p", { class: "ar-vide" }, "Aucun talent.");
+    return h("div", { class: "ar-talents" }, arbres.map((a) => h("section", { class: "ar-arbre" },
+      h("header", { class: "ar-arbre-tete" }, imgIcone(rg, a.i, "md"), h("span", { class: "ar-arbre-nom" }, a.n), h("span", { class: "ar-arbre-pts" }, String(a.pts))),
+      h("div", { class: "ar-arbre-liste" }, (a.t || []).map(([id, nom, rang, ic, desc]) => h("div", { class: "ar-talent", title: desc || null },
+        imgIcone(rg, ic, "md"), h("div", { class: "ar-talent-txt" }, h("span", { class: "ar-talent-nom" }, nom), h("span", { class: "ar-talent-rang" }, `Rang ${rang}`),
+          desc ? h("span", { class: "ar-talent-desc" }, desc) : null)))))));
+  }
+  function panneauMetiers(o, f) {
+    const { m, tousMetiers, artisanat, page, params } = o;
+    // le niveau de chaque métier d'après l'armurerie ; un métier dont l'addon a les recettes ouvre sa fenêtre plus bas
+    const ouvrirFenetre = (cle) => (ev) => {
+      if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      fill(page, fenetreMembre(m, artisanat, cle));
+      history.replaceState(null, "", lienMembre(m, cle));
       infobulles();
+      page.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    };
+    const barres = ((f && f.metiers) || []).map(([cle, pts, max]) => {
+      const fen = m && artisanat.some((a) => a.cle === cle);
+      return h(fen ? "a" : "div", { class: `ar-metier${fen ? " lien" : ""}`, href: fen ? lienMembre(m, cle) : null, onclick: fen ? ouvrirFenetre(cle) : null }, icone(iconeMetier(cle), "md"),
+        h("span", { class: "ar-metier-nom" }, METIERS[cle] ? nomMetier(cle) : String(cle)), barreRang({ rang: pts, max }));
     });
+    const bloc = [];
+    if (barres.length) bloc.push(h("div", { class: "ar-metiers" }, barres));
+    if (!m) {
+      bloc.push(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
+        : ["Recettes pas encore partagées : ", h("a", { href: lienAddon(ADDON_METIERS) }, `l'addon ${nomAddonMetiers()} ›`)]));
+      return bloc;
+    }
+    bloc.push(metiersDuMembre(m, tousMetiers, artisanat, () => page, barres.length > 0));
+    if (artisanat.length) {
+      page.append(fenetreMembre(m, artisanat, params[1] === "metiers" ? null : params[1], params[2]));
+      bloc.push(page);
+    } else bloc.push(h("p", { class: "ar-vide" }, "Aucune recette relevée pour l'instant."));
     return bloc;
+  }
+  function panneauCollections(f, rg, qui, sousVoulu) {
+    const mascottes = (f && f.mascottes) || { total: 0, L: [] }, montures = (f && f.montures) || { total: 0, L: [] };
+    let sous = sousVoulu === "montures" ? "montures" : "mascottes";
+    let cherche = "";
+    const grille = h("div", { class: "ar-collec" });
+    const compte = h("span", { class: "ar-collec-compte" });
+    const champ = h("input", { type: "search", class: "ar-collec-cherche", placeholder: "Nom", "aria-label": "Chercher dans la collection", autocomplete: "off", spellcheck: "false",
+      oninput: (ev) => { cherche = plat(ev.target.value).trim(); dessiner(); } });
+    const boutons = {};
+    const dessiner = () => {
+      const col = sous === "montures" ? montures : mascottes;
+      const L = (col.L || []).filter((x) => !cherche || plat(x[1]).includes(cherche)).sort((a, b) => String(a[1]).localeCompare(String(b[1]), "fr"));
+      for (const [k, b] of Object.entries(boutons)) b.classList.toggle("actif", k === sous);
+      fill(compte, `${(col.L || []).length} sur ${col.total || (col.L || []).length}`);
+      fill(grille, L.length ? L.map((x) => {
+        const [id, nom, q, rendu, niv, famille] = sous === "montures" ? [x[0], x[1], "common", x[2]] : x;
+        return h("div", { class: "ar-tuile" },
+          rendu ? h("img", { class: "ar-tuile-img", src: srcPnj(rg, rendu), alt: "", loading: "lazy", decoding: "async", onerror() { this.classList.add("rate"); } }) : h("span", { class: "ar-tuile-img rate" }),
+          h("span", { class: `ar-tuile-nom${sous === "mascottes" ? ` q-${qualite(q)}` : ""}` }, nom),
+          sous === "mascottes" ? h("span", { class: "ar-tuile-sous" }, [niv != null ? `Niveau ${niv}` : null, famille].filter(Boolean).join(" · ")) : null);
+      }) : h("p", { class: "ar-vide" }, cherche ? "Rien à ce nom." : sous === "montures" ? "Aucune monture." : "Aucune mascotte."));
+    };
+    const onglet = (k, titre, n) => (boutons[k] = h("button", { type: "button", class: "lv-onglet", onclick: () => {
+      sous = k; dessiner(); history.replaceState(null, "", lienMembre(qui, "collections", ...(k === "montures" ? ["montures"] : [])));
+    } }, titre, h("i", { class: "ar-onglet-n" }, String(n))));
+    const barre = h("div", { class: "ar-collec-barre" },
+      h("div", { class: "lv-onglets" }, onglet("mascottes", "Mascottes", (mascottes.L || []).length), onglet("montures", "Montures", (montures.L || []).length)), compte, champ);
+    dessiner();
+    return [barre, grille];
+  }
+  function panneauJcj(f, titre) {
+    const j = (f && f.jcj) || {};
+    const bg = (j.bg || []).filter((b) => b[1]);
+    const total = bg.reduce((s, b) => s + (b[1] || 0), 0), gagnes = bg.reduce((s, b) => s + (b[2] || 0), 0);
+    const chiffre = (t, v) => h("div", { class: "gd-fait" }, h("dt", {}, t), h("dd", {}, v));
+    return [
+      h("dl", { class: "gd-faits ar-jcj-faits" }, chiffre("Rang", j.rang ? [String(j.rang), titre ? h("span", { class: "ar-jcj-titre" }, ` ${titre}`) : null] : "Aucun"),
+        chiffre("Victoires honorables", nb(j.vh || 0)), total ? chiffre("Champs de bataille", `${gagnes} sur ${total} gagnés`) : null),
+      bg.length ? h("table", { class: "ar-table" },
+        h("thead", {}, h("tr", {}, ["Champ de bataille", "Parties", "Victoires", "Défaites", ""].map((t) => h("th", {}, t)))),
+        h("tbody", {}, bg.map(([nom, parties, vic]) => {
+          const p100 = parties ? Math.round((vic / parties) * 100) : 0;
+          return h("tr", {}, h("td", {}, nom), h("td", {}, String(parties)), h("td", {}, String(vic)), h("td", {}, String(parties - vic)),
+            h("td", { class: "ar-jauge-td" }, h("span", { class: "ar-jauge" }, h("span", { style: { width: `${p100}%` } })), h("span", { class: "ar-jauge-txt" }, `${p100} %`)));
+        }))) : h("p", { class: "ar-vide" }, "Aucune partie en champ de bataille."),
+    ];
+  }
+  function panneauReputation(f) {
+    const G = (f && f.reputs) || [];
+    if (!G.length) return h("p", { class: "ar-vide" }, "Aucune réputation.");
+    return h("div", { class: "ar-reps" }, G.map(([groupe, L]) => h("section", { class: "ar-rep-groupe" }, h("p", { class: "ar-stats-titre" }, groupe),
+      (L || []).map(([nom, humeur, rang, v, max]) => {
+        const p100 = max ? Math.max(0, Math.min(100, (v / max) * 100)) : 100;
+        return h("div", { class: `ar-rep h-${HUMEURS[humeur] || "neutre"}` }, h("span", { class: "ar-rep-nom" }, nom), h("span", { class: "ar-rep-rang" }, rang || ""),
+          h("span", { class: "ar-rep-barre" }, h("span", { style: { width: `${p100}%` } })), h("span", { class: "ar-rep-val" }, max ? `${nb(v)} / ${nb(max)}` : ""));
+      }))));
+  }
+  function profilArmurerie(o) {
+    const { p, m, homonymes, officielle, vuLe, params } = o;
+    const qui = p || m;
+    const zone = h("div", { class: "ar-zone" }, h("section", { class: "frame ar-hero" }, h("div", { class: "ar-hero-id" }, h("h1", { class: classeCss(p) }, p.nom))),
+      h("p", { class: "ar-vide" }, "Lecture de l'armurerie…"));
+    chargerEquipement().then(async (E) => {
+      const rg = E && E.region;
+      const e = E && E.persos && E.persos[adresseDe(p)];
+      const f = e && e.fiche ? await chargerFiche(e.fiche) : null;
+      if (!zone.isConnected) return; // la page a changé entre-temps
+      const spe = NOMS_SPES[(e && e.spe) || ""] || null;
+      const titre = f && typeof f.titre === "string" && f.titre.includes("{name}") ? f.titre.replace("{name}", "").replace(/^[\s,]+|[\s,]+$/g, "") || null : null;
+      const avatar = f ? srcRendu(rg, f.rendu, "avatar.jpg") : null;
+      const fait = (t, v) => (v != null && v !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, t), h("dd", {}, v)) : null);
+      const majLe = f && f.maj ? quand(new Date(f.maj * 1000).toISOString()) : e && e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
+      const hero = h("section", { class: "frame ar-hero" },
+        avatar ? h("img", { class: `ar-avatar b-${p.classe}`, src: avatar, alt: "", decoding: "async", onerror() { this.remove(); } }) : null,
+        h("div", { class: "ar-hero-id" },
+          titre ? h("p", { class: "ar-titre" }, titre) : null,
+          h("h1", { class: classeCss(p) }, p.nom, p.surnom ? h("span", { class: "ar-surnom" }, ` ${p.surnom}`) : null),
+          h("p", { class: "ar-ligne" }, [p.niveau ? `Niveau ${p.niveau}` : null, p.race, h("span", { class: classeCss(p) }, [nomClasse(p.classe), spe].filter(Boolean).join(" ")),
+            nomRang(p.rang)].filter(Boolean).flatMap((x, i) => (i ? [h("span", { class: "ar-point", "aria-hidden": "true" }, "·"), x] : [x])))),
+        h("div", { class: "ar-hero-droite" },
+          h("dl", { class: "gd-faits" }, fait("Niveau d'objet", e && e.ilvl != null ? String(e.ilvl) : p.ilvl != null ? String(p.ilvl) : null),
+            f && f.jcj && f.jcj.vh ? fait("Victoires honorables", nb(f.jcj.vh)) : null,
+            f && f.mascottes ? fait("Mascottes", String((f.mascottes.L || []).length)) : null, f && f.montures ? fait("Montures", String((f.montures.L || []).length)) : null),
+          h("div", { class: "ar-hero-liens" }, majLe ? h("span", { class: "ar-maj" }, `Armurerie ${majLe}`) : null, vuLe ? h("span", { class: "ar-maj" }, `Addon ${vuLe}`) : null,
+            officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null)),
+        homonymes.length ? h("p", { class: "gd-homonymes ar-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
+          homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null);
+      // Les onglets qui ont quelque chose à montrer ; l'adresse choisit le premier ouvert (#/membre/<clé>/<onglet>, ou un métier : Métiers)
+      const dessins = {
+        personnage: () => panneauPersonnage(e, f, rg),
+        talents: f && (f.talents || []).length ? () => panneauTalents(f, rg) : null,
+        metiers: (f && (f.metiers || []).length) || m ? () => panneauMetiers(o, f) : null,
+        collections: f && (f.mascottes || f.montures) ? () => panneauCollections(f, rg, qui, params[2]) : null,
+        jcj: f && f.jcj ? () => panneauJcj(f, titre) : null,
+        reputation: f && (f.reputs || []).length ? () => panneauReputation(f) : null,
+      };
+      const ids = ONGLETS_AR.map((x) => x[0]).filter((k) => dessins[k]);
+      let actif = ids.includes(params[1]) ? params[1] : params[1] && dessins.metiers ? "metiers" : "personnage";
+      const corps = h("div", { class: "ar-corps" });
+      const panneaux = {};
+      const boutons = {};
+      const ouvrir = (k, ecrire) => {
+        actif = k;
+        for (const [id, b] of Object.entries(boutons)) { b.classList.toggle("actif", id === k); b.setAttribute("aria-selected", id === k ? "true" : "false"); }
+        if (!panneaux[k]) { panneaux[k] = h("div", { class: `ar-panneau ar-p-${k}`, role: "tabpanel" }, dessins[k]()); corps.append(panneaux[k]); }
+        for (const [id, el] of Object.entries(panneaux)) el.hidden = id !== k;
+        if (ecrire) history.replaceState(null, "", k === "personnage" ? lienMembre(qui) : lienMembre(qui, k));
+        infobulles();
+      };
+      const onglets = h("div", { class: "lv-onglets ar-onglets", role: "tablist" }, ids.map((k) => (boutons[k] = h("button", { type: "button", class: "lv-onglet", role: "tab",
+        onclick: () => ouvrir(k, true) }, ONGLETS_AR.find((x) => x[0] === k)[1]))));
+      fill(zone, hero, h("section", { class: "frame ar-cadre" }, onglets, corps));
+      ouvrir(actif, false);
+    });
+    return zone;
   }
 
   function pageMembre(params) {
@@ -1146,6 +1339,11 @@
     const fait = (titre, valeur) => (valeur != null && valeur !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, titre), h("dd", {}, valeur)) : null);
     const vuLe = m ? quand(m.vu || m.maj) : null;
     const page = h("div", { class: "lv-page" });
+    // 14/12 : un membre de l'armurerie a sa fiche complète, en onglets, comme l'armurerie officielle
+    if (p && p.armurerie) {
+      vue.append(filMembres(h("span", {}, qui.nom)), profilArmurerie({ p, m, homonymes, tousMetiers, artisanat, officielle, vuLe, page, params }));
+      return;
+    }
     vue.append(filMembres(h("span", {}, qui.nom)),
       h("section", { class: "frame gd-entete" },
         h("div", { class: "gd-tete-membre" }, h("h1", { class: classeCss(qui) }, qui.nom), p && p.surnom ? h("span", { class: "gd-tete-surnom" }, p.surnom) : null,
@@ -1158,8 +1356,6 @@
         homonymes.length ? h("p", { class: "gd-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
           homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
         m ? metiersDuMembre(m, tousMetiers, artisanat, () => page) : null));
-    // 20/11 : son équipement, lu sur l'armurerie officielle (un membre de l'armurerie seulement)
-    if (p && p.armurerie) vue.append(blocEquipement(p));
     if (!m) {
       vue.append(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
         : ["Il ne partage pas encore ses métiers : ", h("a", { href: lienAddon(ADDON_METIERS) }, `l'addon ${nomAddonMetiers()} ›`)]));
@@ -1180,7 +1376,7 @@
   // (1057, d'après l'historique ; pas celles avec lesquelles il est arrivé dans le carnet).
   const SECONDAIRES = new Set(["cooking", "fishing", "firstaid"]);
   const ordreMetiers = (L) => [...L].sort((a, b) => SECONDAIRES.has(a.cle) - SECONDAIRES.has(b.cle) || (b.rang ?? -1) - (a.rang ?? -1) || ORDRE.indexOf(a.cle) - ORDRE.indexOf(b.cle));
-  function metiersDuMembre(m, tous, artisanat, page) {
+  function metiersDuMembre(m, tous, artisanat, page, sansMetiers) {
     const ouvrir = (cle, id) => (ev) => {
       const el = page();
       if (!el || !el.isConnected || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
@@ -1231,8 +1427,8 @@
     appris.sort((a, b) => b.jour.localeCompare(a.jour));
     const ligne = (titre, L) => (L.length ? h("div", { class: "gd-mt-ligne" }, h("span", { class: "gd-mt-titre" }, titre), h("div", { class: "gd-mt-liste" }, L)) : null);
     const blocs = [
-      ligne("Métiers principaux", tous.filter((x) => !SECONDAIRES.has(x.cle)).map(metier)),
-      ligne("Métiers secondaires", tous.filter((x) => SECONDAIRES.has(x.cle)).map(metier)),
+      sansMetiers ? null : ligne("Métiers principaux", tous.filter((x) => !SECONDAIRES.has(x.cle)).map(metier)),
+      sansMetiers ? null : ligne("Métiers secondaires", tous.filter((x) => SECONDAIRES.has(x.cle)).map(metier)),
       ligne("Recharges", cds.map(({ cle, id }) => recette(id, cle, etatCd(id)))),
       ligne("Dernières recettes", appris.slice(0, 5).map(({ id, cle, jour }) => recette(id, cle, h("i", { title: dateComplete(jour) }, ilYa(jour))))),
     ].filter(Boolean);
