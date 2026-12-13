@@ -23,8 +23,8 @@ UA = "LBF-site-de-guilde/1.0 (+https://tokxity05.github.io/la-bonne-franquette/)
 SORTIE = Path(__file__).resolve().parents[2] / "data" / "membres.json"
 EQUIPEMENT = SORTIE.parent / "equipement.json"
 FICHES = SORTIE.parent / "fiches"
-MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 40)  # pages de personnage lues par passage, pour ménager l'armurerie
-MAX_ONGLETS = int(os.environ.get("LBF_MAX_ONGLETS") or 15)  # membres dont on relit aussi les quatre autres onglets, par passage
+MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 100)  # pages de personnage lues par passage (toute la guilde : une page par membre toutes les 2 h)
+MAX_ONGLETS = int(os.environ.get("LBF_MAX_ONGLETS") or 100)  # membres dont on relit aussi les quatre autres onglets (ceux dont l'armurerie a changé)
 # Une fiche se relit toutes les 2 h ; le passage est horaire (et lancé à une minute qui varie) : 1 h 45 laisse la marge
 RELIRE = 2 * 3600 - 15 * 60
 ONGLETS = ["collections/pets", "collections/mounts", "pvp", "reputation"]
@@ -176,7 +176,8 @@ def fiche_onglets(pages):
     f = {}
     pets = (pages.get("collections/pets") or {}).get("pets") or {}
     f["mascottes"] = {"total": len(pets.get("pets") or []), "L": [[p.get("id"), p.get("name"), ((p.get("quality") or {}).get("enum") or "").lower(),
-                      num(r"creature-display-(\d+)\.jpg", (p.get("render") or {}).get("url")), p.get("level"), (p.get("family") or {}).get("name")]
+                      num(r"creature-display-(\d+)\.jpg", (p.get("render") or {}).get("url")), p.get("level"), (p.get("family") or {}).get("name"),
+                      num(r"/icons/\d+/(\d+)\.jpg", (p.get("icon") or {}).get("url"))]
                       for p in pets.get("pets") or [] if isinstance(p, dict) and p.get("collected")]}
     mts = (pages.get("collections/mounts") or {}).get("mounts") or {}
     f["montures"] = {"total": len(mts.get("mounts") or []), "L": [[x.get("id"), x.get("name"), num(r"creature-display-(\d+)\.jpg", (x.get("render") or {}).get("url"))]
