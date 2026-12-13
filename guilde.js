@@ -1174,20 +1174,14 @@
           desc ? h("span", { class: "ar-talent-desc" }, desc) : null)))))));
   }
   // Les métiers en tête de la fiche (Melvin, 14/12 : « connaître les métiers du personnage c'était bien, puis en dessous son armurerie ») : le niveau
-  // de chaque métier d'après l'armurerie, ses recharges et ses dernières recettes, puis la fenêtre de ses recettes (addon), avant l'armurerie
+  // de chaque métier d'après l'armurerie, ses recharges et ses dernières recettes. Un métier (ou une recette) mène à sa page pour ce membre
+  // (#/membre/<clé>/<métier>[/<recette>], sa fenêtre de recettes) : la fiche n'en montre plus aucune d'office (Melvin, 14/12)
   function metiersDuProfil(o, f) {
-    const { m, tousMetiers, artisanat, page, params } = o;
-    const ouvrirFenetre = (cle) => (ev) => {
-      if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-      ev.preventDefault();
-      fill(page, fenetreMembre(m, artisanat, cle));
-      history.replaceState(null, "", lienMembre(m, cle));
-      infobulles();
-      page.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    };
+    const { m, tousMetiers, artisanat } = o;
     const barres = ((f && f.metiers) || []).map(([cle, pts, max]) => {
       const fen = m && artisanat.some((a) => a.cle === cle);
-      return h(fen ? "a" : "div", { class: `ar-metier${fen ? " lien" : ""}`, href: fen ? lienMembre(m, cle) : null, onclick: fen ? ouvrirFenetre(cle) : null }, icone(iconeMetier(cle), "md"),
+      const href = fen ? lienMembre(m, cle) : METIERS[cle] ? `#/metier/${encodeURIComponent(cle)}` : null;
+      return h(href ? "a" : "div", { class: `ar-metier${href ? " lien" : ""}`, href }, icone(iconeMetier(cle), "md"),
         h("span", { class: "ar-metier-nom" }, METIERS[cle] ? nomMetier(cle) : String(cle)), barreRang({ rang: pts, max }));
     });
     const resume = [];
@@ -1195,14 +1189,11 @@
     if (!m) {
       resume.push(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
         : ["Recettes pas encore partagées : ", h("a", { href: lienAddon(ADDON_METIERS) }, `l'addon ${nomAddonMetiers()} ›`)]));
-      return { resume: h("div", { class: "ar-hero-metiers" }, resume), fenetre: null };
+    } else {
+      resume.push(metiersDuMembre(m, tousMetiers, artisanat, barres.length > 0));
+      if (!artisanat.length) resume.push(h("p", { class: "ar-vide" }, "Aucune recette relevée pour l'instant."));
     }
-    resume.push(metiersDuMembre(m, tousMetiers, artisanat, () => page, barres.length > 0));
-    if (!artisanat.length) resume.push(h("p", { class: "ar-vide" }, "Aucune recette relevée pour l'instant."));
-    // l'adresse peut nommer un métier (#/membre/<clé>/<métier>[/<recette>]) ; un onglet de l'armurerie n'en est pas un
-    const voulu = ONGLETS_AR.some((x) => x[0] === params[1]) || params[1] === "metiers" ? null : params[1];
-    if (artisanat.length) page.append(fenetreMembre(m, artisanat, voulu, voulu ? params[2] : null));
-    return { resume: h("div", { class: "ar-hero-metiers" }, resume), fenetre: artisanat.length ? page : null };
+    return h("div", { class: "ar-hero-metiers" }, resume);
   }
   function panneauCollections(f, rg, qui, sousVoulu) {
     const mascottes = (f && f.mascottes) || { total: 0, L: [] }, montures = (f && f.montures) || { total: 0, L: [] };
@@ -1294,7 +1285,7 @@
             officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null)),
         homonymes.length ? h("p", { class: "gd-homonymes ar-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
           homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
-        metiers.resume);
+        metiers);
       // Les onglets qui ont quelque chose à montrer ; l'adresse choisit le premier ouvert (#/membre/<clé>/<onglet>)
       const dessins = {
         personnage: () => panneauPersonnage(e, f, rg),
@@ -1318,7 +1309,7 @@
       };
       const onglets = h("div", { class: "lv-onglets ar-onglets", role: "tablist" }, ids.map((k) => (boutons[k] = h("button", { type: "button", class: "lv-onglet", role: "tab",
         onclick: () => ouvrir(k, true) }, ONGLETS_AR.find((x) => x[0] === k)[1]))));
-      fill(zone, hero, metiers.fenetre, h("section", { class: "frame ar-cadre" }, onglets, corps));
+      fill(zone, hero, h("section", { class: "frame ar-cadre" }, onglets, corps));
       ouvrir(actif, false);
     });
     return zone;
@@ -1342,10 +1333,17 @@
     const officielle = p ? adresseOfficielle(p.armurerie) : null;
     const fait = (titre, valeur) => (valeur != null && valeur !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, titre), h("dd", {}, valeur)) : null);
     const vuLe = m ? quand(m.vu || m.maj) : null;
-    const page = h("div", { class: "lv-page" });
-    // 14/12 : un membre de l'armurerie a sa fiche complète, en onglets, comme l'armurerie officielle
+    // 14/12 (Melvin : « quand on clique sur un métier, on arrive à sa page ») : #/membre/<clé>/<métier>[/<recette>] = la fenêtre de ce métier pour ce membre
+    const metierVu = m && params[1] ? artisanat.find((a) => a.cle === params[1]) : null;
+    if (metierVu) {
+      setTitre(`${qui.nom} · ${nomMetier(metierVu.cle)}`);
+      vue.append(filMembres(h("a", { href: lienMembre(qui) }, qui.nom), h("span", {}, nomMetier(metierVu.cle))),
+        h("div", { class: "lv-page" }, fenetreMembre(m, artisanat, metierVu.cle, params[2])));
+      return;
+    }
+    // 14/12 : un membre de l'armurerie a sa fiche complète (ses métiers, puis son armurerie en onglets, comme l'armurerie officielle)
     if (p && p.armurerie) {
-      vue.append(filMembres(h("span", {}, qui.nom)), profilArmurerie({ p, m, homonymes, tousMetiers, artisanat, officielle, vuLe, page, params }));
+      vue.append(filMembres(h("span", {}, qui.nom)), profilArmurerie({ p, m, homonymes, tousMetiers, artisanat, officielle, vuLe, params }));
       return;
     }
     vue.append(filMembres(h("span", {}, qui.nom)),
@@ -1359,7 +1357,7 @@
           officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null) : null,
         homonymes.length ? h("p", { class: "gd-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
           homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
-        m ? metiersDuMembre(m, tousMetiers, artisanat, () => page) : null));
+        m ? metiersDuMembre(m, tousMetiers, artisanat) : null));
     if (!m) {
       vue.append(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
         : ["Il ne partage pas encore ses métiers : ", h("a", { href: lienAddon(ADDON_METIERS) }, `l'addon ${nomAddonMetiers()} ›`)]));
@@ -1369,37 +1367,25 @@
       vue.append(h("p", { class: "muted center", style: { marginTop: "24px" } }, m.metiers.length
         ? `Aucune recette relevée pour l'instant : il suffit d'ouvrir une fois chacun de ses métiers en jeu, avec l'addon ${nomAddonMetiers()}.`
         : "Aucun métier relevé pour l'instant."));
-      return;
     }
-    page.append(fenetreMembre(m, artisanat, params[1], params[2]));
-    vue.append(page);
   }
 
   // Melvin (09/12) : tous les métiers d'un membre, les principaux puis les secondaires (Cuisine, Pêche, Secourisme) ; un métier qui a des recettes
-  // ouvre sa fenêtre plus bas, sur place, les autres la page du métier. Puis ses recharges (1056, tenues à jour) et ses dernières recettes apprises
+  // mène à sa page pour ce membre (#/membre/<clé>/<métier>, sa fenêtre ; 14/12), les autres à la page du métier. Puis ses recharges (1056, tenues à jour) et ses dernières recettes apprises
   // (1057, d'après l'historique ; pas celles avec lesquelles il est arrivé dans le carnet).
   const SECONDAIRES = new Set(["cooking", "fishing", "firstaid"]);
   const ordreMetiers = (L) => [...L].sort((a, b) => SECONDAIRES.has(a.cle) - SECONDAIRES.has(b.cle) || (b.rang ?? -1) - (a.rang ?? -1) || ORDRE.indexOf(a.cle) - ORDRE.indexOf(b.cle));
-  function metiersDuMembre(m, tous, artisanat, page, sansMetiers) {
-    const ouvrir = (cle, id) => (ev) => {
-      const el = page();
-      if (!el || !el.isConnected || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-      ev.preventDefault();
-      fill(el, fenetreMembre(m, artisanat, cle, id));
-      history.replaceState(null, "", lienMembre(m, cle, ...(id ? [id] : [])));
-      infobulles();
-      el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    };
+  function metiersDuMembre(m, tous, artisanat, sansMetiers) {
     const fenetreDe = (cle, id) => artisanat.find((a) => a.cle === cle && (!id || a.recettes.includes(id)));
     const metier = (x) => {
       const fen = artisanat.includes(x);
-      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, x.cle) : `#/metier/${encodeURIComponent(x.cle)}`, onclick: fen ? ouvrir(x.cle) : null },
+      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, x.cle) : `#/metier/${encodeURIComponent(x.cle)}` },
         icone(iconeMetier(x.cle), "sm"), nomMetier(x.cle), h("i", {}, x.rang != null ? `${x.rang}/${x.max || "?"}` : "rang inconnu"));
     };
     // l'aperçu de l'objet (ou du sort) au survol, comme partout ailleurs (Melvin, 09/12)
     const recette = (id, cle, etat) => {
       const r = D.recettes[id], fen = fenetreDe(cle, id), [t, n] = whDe(r, id);
-      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, cle, id) : `#/recette/${encodeURIComponent(id)}`, onclick: fen ? ouvrir(cle, id) : null,
+      return h("a", { class: "gd-autre", href: fen ? lienMembre(m, cle, id) : `#/recette/${encodeURIComponent(id)}`,
         "data-wowhead": SURVOL ? cleWh(t, n) : null },
         icone(r.i, "sm", r.k === "spell" ? null : r.q), r.n, etat);
     };
