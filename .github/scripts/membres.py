@@ -1,9 +1,12 @@
 """Les membres de La Bonne Franquette d'après l'armurerie officielle de Blizzard (publique), pour la rubrique Membres du site.
-Lancé par GitHub Actions (.github/workflows/membres.yml) toutes les heures : écrit data/membres.json seulement si la liste a changé, et
-data/equipement.json (l'équipement de chacun, sur sa fiche officielle) pour ceux dont le niveau d'objet ou le niveau a bougé, ou lus il y a plus
-d'un jour : 12 fiches au plus par passage, les nouveaux d'abord. Le niveau d'objet que l'armurerie ne donne plus (25/11) se calcule d'après
-data/niveaux-objets.json.
+Lancé par GitHub Actions (.github/workflows/membres.yml) toutes les heures : écrit data/membres.json seulement si la liste a changé, puis la fiche
+de chacun (14/12, Melvin : « la même chose que l'armurerie officielle », « une mise à jour toutes les 2 heures ») : data/equipement.json (pièces
+portées, niveau d'objet, spé, heure de lecture) et data/fiches/<clé>.json (titre, rendu, talents, caractéristiques, métiers, collections, JcJ,
+réputation). Chaque membre se relit toutes les 2 h (sa page de personnage) ; ses autres onglets (mascottes, montures, JcJ, réputation) seulement
+quand l'armurerie a changé depuis la dernière lecture (son heure de mise à jour). Blizzard ne met l'armurerie à jour qu'après la déconnexion du perso.
+Le niveau d'objet que l'armurerie ne donne plus (25/11) se calcule d'après data/niveaux-objets.json.
 Python standard, aucune dépendance. Les noms des rangs viennent d'ailleurs (data/rangs.json, lus en jeu par l'addon de Tokxity)."""
+import hashlib
 import json
 import os
 import re
@@ -19,8 +22,19 @@ REGION, GUILDE = "eu", "la-bonne-franquette"
 UA = "LBF-site-de-guilde/1.0 (+https://tokxity05.github.io/la-bonne-franquette/)"
 SORTIE = Path(__file__).resolve().parents[2] / "data" / "membres.json"
 EQUIPEMENT = SORTIE.parent / "equipement.json"
-MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 12)  # fiches lues par passage, pour ménager l'armurerie
-JOUR = 24 * 3600
+FICHES = SORTIE.parent / "fiches"
+MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 40)  # pages de personnage lues par passage, pour ménager l'armurerie
+MAX_ONGLETS = int(os.environ.get("LBF_MAX_ONGLETS") or 15)  # membres dont on relit aussi les quatre autres onglets, par passage
+# Une fiche se relit toutes les 2 h ; le passage est horaire (et lancé à une minute qui varie) : 1 h 45 laisse la marge
+RELIRE = 2 * 3600 - 15 * 60
+ONGLETS = ["collections/pets", "collections/mounts", "pvp", "reputation"]
+# Ligne de compétence du jeu -> métier (les clés du site)
+LIGNES = {129: "firstaid", 164: "blacksmithing", 165: "leatherworking", 171: "alchemy", 182: "herbalism", 185: "cooking", 186: "mining",
+          197: "tailoring", 202: "engineering", 333: "enchanting", 356: "fishing", 393: "skinning"}
+# Les caractéristiques que Forever connaît (l'armurerie donne aussi celles du jeu actuel : hâte, maîtrise, polyvalence… toujours à 0)
+STATS = {"HEALTH": "vie", "MANA": "mana", "STRENGTH": "for", "AGILITY": "agi", "INTELLECT": "int", "STAMINA": "end", "CRITICALSTRIKE": "crit",
+         "ATTACKPOWER": "pa", "ATTACKSPEED": "vit", "ATTACKDPS": "dps", "SPELLPOWER": "ps", "MANAREGEN": "regen", "ARMOR": "armure",
+         "DODGE": "esq", "PARRY": "par", "BLOCK": "blo"}
 # Depuis le 25/11, l'armurerie ne donne plus le niveau d'objet (ni la moyenne du roster, ni celui des pièces) : on le calcule d'après la table
 # des niveaux tirée du client du jeu (data/niveaux-objets.json, publiée par guilde.py)
 NIVEAUX = SORTIE.parent / "niveaux-objets.json"
@@ -111,22 +125,120 @@ def piece(it):
     return {k: v for k, v in p.items() if v is not None}
 
 
-def equipement(adresse):
-    page = obtenir(f"{BASE}/fr-fr/forever/{REGION}/armory/character/{urllib.parse.quote(adresse)}")
-    i = page.find("var characterProfileInitialState = ")
-    if i < 0:
+def page_perso(adresse, onglet=""):
+    """L'état d'une page de l'armurerie d'un personnage (characterProfileInitialState), ou None."""
+    page = obtenir(f"{BASE}/fr-fr/forever/{REGION}/armory/character/{urllib.parse.quote(adresse)}" + (f"/{onglet}" if onglet else ""))
+    cle = "var characterProfileInitialState = "
+    i = page.find(cle)
+    return json.JSONDecoder().raw_decode(page, i + len(cle))[0] if i >= 0 else None
+
+
+def num(motif, texte):
+    m = re.search(motif, texte or "")
+    return int(m.group(1)) if m else None
+
+
+def arrondi(v):
+    return (round(v, 1) if v != int(v) else int(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
+
+def fiche_perso(c):
+    """Ce que la page de personnage donne en plus de l'équipement : titre, rendu, talents, caractéristiques, métiers, rang JcJ."""
+    f = {"maj": int(((c.get("lastUpdatedTimestamp") or {}).get("epoch") or 0) / 1000) or None, "titre": c.get("title"),
+         "genre": ((c.get("gender") or {}).get("enum") or "").lower() or None}
+    m = re.search(r"/character/(\d+/\d+/\d+)-main", json.dumps(c.get("render") or {}) + json.dumps(c.get("media") or {}))
+    f["rendu"] = m.group(1) if m else None
+    # un arbre par spé où il y a des points, ses talents appris (l'armurerie ne donne pas les autres)
+    f["talents"] = [{"id": s.get("id"), "n": s.get("name"), "pts": s.get("spentPoints"), "i": num(r"/icons/\d+/(\d+)\.jpg", (s.get("icon") or {}).get("url")),
+                     "t": [[t.get("id"), t.get("name"), t.get("rank"), num(r"/icons/\d+/(\d+)\.jpg", (t.get("icon") or {}).get("url")), t.get("description")]
+                           for t in s.get("talents") or [] if isinstance(t, dict)]}
+                    for s in c.get("specs") or [] if isinstance(s, dict) and (s.get("spentPoints") or 0) > 0]
+    st = {}
+    for g in (c.get("stats") or {}).get("groups") or []:
+        for x in g.get("stats") or []:
+            k, v = STATS.get(x.get("enum")), x.get("value") or {}
+            if not k:
+                if x.get("enum") == "DAMAGE" and (v.get("min") or {}).get("value") is not None:
+                    st["deg"] = [int(v["min"]["value"]), int((v.get("max") or {}).get("value") or v["min"]["value"])]
+                continue
+            if v.get("value") is not None:
+                st[k] = arrondi(v["value"])
+    f["stats"] = st
+    f["metiers"] = [[LIGNES.get(p.get("id"), p.get("name")), ((p.get("tiers") or [{}])[-1]).get("skillPoints"), ((p.get("tiers") or [{}])[-1]).get("maxSkillPoints")]
+                    for k in ("primaries", "secondaries") for p in (c.get("professions") or {}).get(k) or [] if isinstance(p, dict)]
+    pvp = c.get("pvp") or {}
+    f["jcj"] = {"rang": (pvp.get("rank") or {}).get("value"), "vh": (pvp.get("honorableKills") or {}).get("value")}
+    return {k: v for k, v in f.items() if v not in (None, [], {})}
+
+
+def fiche_onglets(pages):
+    """Les quatre autres onglets : mascottes et montures obtenues (et combien en tout), champs de bataille, réputations."""
+    f = {}
+    pets = (pages.get("collections/pets") or {}).get("pets") or {}
+    f["mascottes"] = {"total": len(pets.get("pets") or []), "L": [[p.get("id"), p.get("name"), ((p.get("quality") or {}).get("enum") or "").lower(),
+                      num(r"creature-display-(\d+)\.jpg", (p.get("render") or {}).get("url")), p.get("level"), (p.get("family") or {}).get("name")]
+                      for p in pets.get("pets") or [] if isinstance(p, dict) and p.get("collected")]}
+    mts = (pages.get("collections/mounts") or {}).get("mounts") or {}
+    f["montures"] = {"total": len(mts.get("mounts") or []), "L": [[x.get("id"), x.get("name"), num(r"creature-display-(\d+)\.jpg", (x.get("render") or {}).get("url"))]
+                     for x in mts.get("mounts") or [] if isinstance(x, dict) and x.get("collected")]}
+    pvp = (pages.get("pvp") or {}).get("pvp") or {}
+    f["bg"] = [[b.get("name"), b.get("games"), b.get("winCount")] for b in pvp.get("battlegrounds") or [] if isinstance(b, dict)]
+    rep = (pages.get("reputation") or {}).get("reputations") or {}
+    f["reputs"] = [[g.get("name"), [[x.get("name"), (x.get("standingType") or {}).get("enum"), x.get("standing"), x.get("value"), x.get("maxValue")]
+                    for x in g.get("reputations") or [] if isinstance(x, dict)]] for g in rep.get("reputations") or [] if isinstance(g, dict)]
+    return f
+
+
+def cle_fiche(adresse):
+    """Le nom du fichier de la fiche (data/fiches/<clé>.json) : une adresse peut porter des lettres accentuées (« titøu »)."""
+    return hashlib.sha1(adresse.encode("utf-8")).hexdigest()[:12]
+
+
+def lire_fiche(cle):
+    try:
+        return json.loads((FICHES / f"{cle}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
-    etat = json.JSONDecoder().raw_decode(page, i + len("var characterProfileInitialState = "))[0]
+
+
+def relire(adresse, ancienne, avec_onglets):
+    """Relit un membre : (pièces, spé, fiche, onglets relus ?) ; la page de personnage toujours, les quatre autres onglets si l'armurerie a changé
+    depuis leur dernière lecture (et que le passage en a encore le droit). Un onglet qui échoue garde l'ancienne lecture."""
+    etat = page_perso(adresse)
+    if etat is None:
+        return None
     c = (etat or {}).get("character") or {}
     # la spé : l'arbre qui a le plus de points (l'armurerie marque « active » tous ceux qui en ont) ; « » sans talent
     specs = [s for s in c.get("specs") or [] if isinstance(s, dict) and s.get("id") and (s.get("spentPoints") or 0) > 0]
     spe = max(specs, key=lambda s: s.get("spentPoints") or 0)["id"] if specs else ""
-    return [piece(it) for it in (c.get("gear") or {}).values() if isinstance(it, dict) and it.get("id")], spe
+    pieces = [piece(it) for it in (c.get("gear") or {}).values() if isinstance(it, dict) and it.get("id")]
+    fiche = fiche_perso(c)
+    ancienne = ancienne or {}
+    for k in ("mascottes", "montures", "reputs", "o"):  # les onglets de la dernière lecture
+        if k in ancienne:
+            fiche[k] = ancienne[k]
+    if "bg" in (ancienne.get("jcj") or {}):
+        fiche["bg"] = ancienne["jcj"]["bg"]
+    relus = False
+    if avec_onglets and (ancienne.get("o") != fiche.get("maj") or not fiche.get("maj")):
+        try:
+            pages = {o: page_perso(adresse, o) for o in ONGLETS}
+            if any(v is None for v in pages.values()):
+                raise ValueError("onglet sans fiche")
+            fiche.update(fiche_onglets(pages))
+            fiche["o"] = fiche.get("maj")
+            relus = True
+        except Exception as err:  # un onglet refusé : la fiche garde l'ancienne lecture, on réessaiera
+            print(f"  {adresse} (onglets) : {type(err).__name__}")
+    if "bg" in fiche:  # les champs de bataille vont avec le rang JcJ
+        fiche.setdefault("jcj", {})["bg"] = fiche.pop("bg")
+    return pieces, spe, {k: v for k, v in fiche.items() if v not in (None, [], {})}, relus
 
 
 def maj_equipement(membres):
-    """Relit l'équipement de ceux qui en ont besoin (nouveaux, niveau d'objet ou niveau changé, plus d'un jour), 12 au plus ; écrit si ça change.
-    Un membre dont l'armurerie ne donne pas le niveau d'objet prend celui de son équipement (calculé), avant et après la relecture."""
+    """Relit la fiche de ceux qui en ont besoin (nouveaux, niveau d'objet ou niveau changé, sans fiche, lus il y a plus de 2 h), 40 au plus ;
+    écrit data/equipement.json et data/fiches/ si quelque chose change. Un membre dont l'armurerie ne donne pas le niveau d'objet prend celui de
+    son équipement (calculé), avant et après la relecture."""
     ancien = json.loads(EQUIPEMENT.read_text(encoding="utf-8")) if EQUIPEMENT.exists() else {}
     persos = json.loads(json.dumps(ancien.get("persos") or {}))  # une copie : l'ancien sert à savoir si quelque chose a changé
     presents = {m["adresse"] for m in membres if m.get("adresse") and m.get("armurerie")}
@@ -154,33 +266,46 @@ def maj_equipement(membres):
         e = persos.get(m["adresse"])
         if not e:
             return (0, 0)
-        if e.get("ilvl") != m.get("ilvl") or e.get("niveau") != m.get("niveau") or "spe" not in e:
+        if e.get("ilvl") != m.get("ilvl") or e.get("niveau") != m.get("niveau") or "spe" not in e or not e.get("fiche"):
             return (1, e.get("lu") or 0)
-        if maintenant - (e.get("lu") or 0) > JOUR:
+        if maintenant - (e.get("lu") or 0) > RELIRE:
             return (2, e.get("lu") or 0)
         return None
     file = sorted((m for m in membres if m.get("adresse") in presents and priorite(m) is not None), key=priorite)[:MAX_FICHES]
-    lus = 0
+    lus = onglets = ecrites = 0
     for m in file:
+        cle = cle_fiche(m["adresse"])
+        ancienne = lire_fiche(cle)
         try:
-            res = equipement(m["adresse"])
+            res = relire(m["adresse"], ancienne, onglets < MAX_ONGLETS)
         except Exception as err:  # une fiche absente ou refusée : on garde l'ancienne, on réessaiera
             print(f"  {m['nom']} : {type(err).__name__}")
             continue
         if res is None:
             continue
-        pieces, spe = res
-        persos[m["adresse"]] = {"lu": int(maintenant), "ilvl": m.get("ilvl"), "niveau": m.get("niveau"), "spe": spe, "pieces": pieces}
+        pieces, spe, fiche, relus = res
+        onglets += relus
+        if fiche != ancienne:
+            FICHES.mkdir(parents=True, exist_ok=True)
+            (FICHES / f"{cle}.json").write_text(json.dumps(fiche, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            ecrites += 1
+        persos[m["adresse"]] = {"lu": int(maintenant), "ilvl": m.get("ilvl"), "niveau": m.get("niveau"), "spe": spe, "pieces": pieces, "fiche": cle}
         calculer(m)
         lus += 1
+    # les fiches des membres partis s'en vont
+    gardees = {cle_fiche(a) for a in presents}
+    for f in FICHES.glob("*.json") if FICHES.exists() else []:
+        if f.stem not in gardees:
+            f.unlink()
+            ecrites += 1
     if persos == (ancien.get("persos") or {}):
-        print(f"Équipement : rien de changé ({lus} fiche(s) relue(s)).")
+        print(f"Équipement : rien de changé ({lus} fiche(s) relue(s), {onglets} avec leurs onglets, {ecrites} fichier(s) de fiche écrit(s)).")
         return
     d = {"_meta": {"source": "Armurerie officielle de Blizzard (publique), fiche de chaque personnage, relue par GitHub Actions",
                    "updated": datetime.now(timezone.utc).date().isoformat()},
          "maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "region": REGION, "persos": persos}
     EQUIPEMENT.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Équipement : {lus} fiche(s) relue(s), {len(persos)} perso(s) en tout.")
+    print(f"Équipement : {lus} fiche(s) relue(s), {onglets} avec leurs onglets, {ecrites} fichier(s) de fiche écrit(s), {len(persos)} perso(s) en tout.")
 
 
 def main():
