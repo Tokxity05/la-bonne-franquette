@@ -604,24 +604,6 @@ a.gd-membre:hover, a.gd-qui:hover { background: var(--survol); text-decoration: 
 /* Les dernières nouveautés des métiers : une ligne par groupe (un membre, un métier, un jour) : icône du métier, nom, ce qu'il a appris, date ;
    une recette nouvelle pour la guilde porte le badge doré, et sa ligne un filet d'or à gauche */
 .gd-nouveautes-metiers { scroll-margin-top: 84px; }
-/* L'équipement d'un membre (20/11) : deux colonnes comme l'armurerie, les armes dessous */
-.gd-equipement { margin-top: 16px; }
-.gd-eq-tete { margin: 0 0 10px; font-size: .85rem; color: var(--texte-3); }
-.gd-eq-tete b { color: var(--texte); }
-.gd-eq-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; }
-.gd-eq-col { display: grid; gap: 2px; align-content: start; }
-.gd-eq-armes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 24px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ligne); }
-.gd-eq { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 46px; padding: 5px 8px; border-radius: 10px; transition: background-color .2s; }
-.gd-eq:hover { background: var(--survol); }
-.gd-eq.vide { opacity: .55; }
-.gd-eq-ic { line-height: 0; }
-.gd-eq-trou { display: inline-block; width: 32px; height: 32px; border: 1px dashed var(--ligne-forte); border-radius: 8px; }
-.gd-eq-txt { min-width: 0; display: grid; gap: 1px; line-height: 1.3; }
-.gd-eq-nom { font-size: .92rem; font-weight: 600; overflow-wrap: anywhere; }
-.gd-eq-sous { font-size: .76rem; color: var(--texte-3); }
-.gd-eq-ench { font-size: .78rem; color: var(--q-uncommon); }
-/* 1012 : la pièce face à la liste BiS de la spé */
-@media (max-width: 700px) { .gd-eq-grille, .gd-eq-armes { grid-template-columns: minmax(0, 1fr); } }
 
 /* Les nouveautés en lignes simples (20/11) : une par ligne, la date à droite */
 .gd-nv-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -1196,3 +1178,177 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .lv-spe-req { margin: 0 0 12px; font-size: .88rem; color: var(--or-pale); }
 .lv-spe-req b { font-weight: 600; }
 
+/* --------------------------------------------------------------------------
+   L'armurerie d'un membre (14/12) : ce que montre la fiche officielle, à la façon du site, en onglets. Préfixe ar-.
+   -------------------------------------------------------------------------- */
+.ar-zone { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.ar-zone > *, .ar-hero > * { min-width: 0; }
+.ar-vide { margin: 8px 0; color: var(--texte-3); font-size: .9rem; }
+
+/* --- L'en-tête : portrait, titre, nom, ligne d'identité ; à droite les chiffres et les liens */
+.ar-hero {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 22px;
+  background: radial-gradient(70% 160% at 0% 0%, rgba(79, 217, 207, .13), transparent 60%), radial-gradient(50% 120% at 100% 100%, rgba(233, 199, 126, .07), transparent 60%), var(--verre);
+}
+.ar-avatar {
+  width: 84px; height: 84px; border-radius: 50%; object-fit: cover;
+  box-shadow: 0 0 0 2px rgba(4, 7, 14, .9), 0 0 0 3px var(--cl, var(--turquoise)), 0 10px 26px -10px rgba(0, 0, 0, .8);
+}
+.ar-avatar.b-warrior { --cl: var(--c-warrior); } .ar-avatar.b-paladin { --cl: var(--c-paladin); } .ar-avatar.b-hunter { --cl: var(--c-hunter); }
+.ar-avatar.b-rogue { --cl: var(--c-rogue); } .ar-avatar.b-priest { --cl: var(--c-priest); } .ar-avatar.b-shaman { --cl: var(--c-shaman); }
+.ar-avatar.b-mage { --cl: var(--c-mage); } .ar-avatar.b-warlock { --cl: var(--c-warlock); } .ar-avatar.b-druid { --cl: var(--c-druid); }
+.ar-hero-id { min-width: 0; }
+.ar-titre { margin: 0 0 2px; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--or); }
+.ar-hero h1 { margin: 0; font-size: 2.6rem; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
+.ar-surnom { font-size: .55em; font-weight: 600; color: var(--texte-2); }
+.ar-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 8px 0 0; font-size: .92rem; color: var(--texte-2); }
+.ar-point { color: var(--texte-3); }
+.ar-hero-droite { display: grid; justify-items: end; gap: 10px; }
+.ar-hero-liens { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; }
+.ar-maj { font-size: .78rem; color: var(--texte-3); }
+.ar-homonymes { grid-column: 1 / -1; margin: 0; }
+
+/* --- Le cadre des onglets */
+.ar-cadre { padding-top: 18px; }
+.ar-onglets { width: max-content; max-width: 100%; margin: 0 0 18px; }
+.ar-onglet-n { margin-left: 6px; font-style: normal; font-size: .78em; opacity: .7; }
+.ar-panneau[hidden] { display: none; }
+
+/* --- Personnage : l'équipement autour du perso, comme la fenêtre du jeu */
+.ar-perso { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px) minmax(0, 1fr); gap: 0 18px; align-items: stretch; }
+.ar-col { display: grid; gap: 4px; align-content: start; }
+.ar-case { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 58px; padding: 6px 10px; border-radius: 12px; transition: background-color .2s; }
+.ar-case:hover { background: var(--survol); }
+.ar-case.droite { grid-template-columns: minmax(0, 1fr) auto; text-align: right; }
+.ar-case.droite .ar-ic { order: 2; }
+.ar-case.vide { opacity: .45; }
+.ar-ic { line-height: 0; }
+.ar-ic .icon.lg { width: 44px; height: 44px; border-radius: 9px; }
+.ar-trou { display: inline-block; width: 44px; height: 44px; border: 1px dashed var(--ligne-forte); border-radius: 9px; }
+.ar-txt { min-width: 0; display: grid; gap: 1px; line-height: 1.28; }
+.ar-nom { font-size: .93rem; font-weight: 600; overflow-wrap: anywhere; }
+.ar-ench { font-size: .78rem; color: var(--q-uncommon); }
+.ar-sous { font-size: .72rem; color: var(--texte-3); }
+
+.ar-scene { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 520px; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(55% 32% at 50% 86%, rgba(79, 217, 207, .22), transparent 70%), radial-gradient(80% 60% at 50% 30%, rgba(120, 150, 230, .10), transparent 70%), rgba(3, 7, 16, .35);
+  border: 1px solid var(--ligne); }
+.ar-scene::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: 74px; height: 20px; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); pointer-events: none; }
+.ar-figure { position: absolute; inset: 0 0 64px; overflow: hidden; z-index: 1; }
+.ar-rendu { position: absolute; left: 50%; top: -62%; height: 190%; width: auto; max-width: none; transform: translateX(-50%); }
+.ar-armes { position: relative; z-index: 2; grid-row: 2; display: flex; justify-content: center; gap: 4px; padding: 8px; background: linear-gradient(180deg, transparent, rgba(4, 7, 14, .72) 40%); }
+.ar-perso.sans-rendu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ar-perso.sans-rendu .ar-scene { grid-column: 1 / -1; grid-row: 2; min-height: 0; margin-top: 8px; background: none; border: 0; border-top: 1px solid var(--ligne); border-radius: 0; }
+.ar-perso.sans-rendu .ar-scene::after { display: none; }
+.ar-perso.sans-rendu .ar-armes { background: none; }
+.ar-case.arme { grid-template-columns: auto; justify-items: center; text-align: center; min-height: 0; padding: 6px; max-width: 33%; }
+.ar-case.arme .ar-txt { font-size: .9em; }
+.ar-case.arme .ar-nom { font-size: .8rem; }
+.ar-case.arme .ar-ench, .ar-case.arme .ar-sous { font-size: .7rem; }
+
+/* Les caractéristiques, en petits groupes sous l'équipement */
+.ar-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ligne); }
+.ar-stats-groupe { margin: 0; padding: 10px 14px 12px; background: rgba(150, 180, 235, .04); border: 1px solid var(--ligne); border-radius: 12px; }
+.ar-stats-titre { margin: 0 0 6px; font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); }
+.ar-stat { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-size: .86rem; }
+.ar-stat dt { color: var(--texte-2); }
+.ar-stat dd { margin: 0; font-weight: 600; color: var(--texte); font-variant-numeric: tabular-nums; }
+
+/* --- Talents : un arbre par spé, ses talents appris */
+.ar-talents { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.ar-arbre { padding: 12px 14px 14px; background: rgba(150, 180, 235, .04); border: 1px solid var(--ligne); border-radius: 14px; }
+.ar-arbre-tete { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ar-arbre-tete .icon { border-radius: 50%; }
+.ar-arbre-nom { font-family: var(--font-title); font-size: 1.35rem; font-weight: 700; color: var(--ivoire); }
+.ar-arbre-pts { margin-left: auto; min-width: 38px; padding: 2px 10px; text-align: center; font-weight: 700; color: #04201f; background: linear-gradient(180deg, var(--turquoise-vif), var(--turquoise)); border-radius: 999px; }
+.ar-arbre-liste { display: grid; gap: 4px; }
+.ar-talent { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 6px; border-radius: 10px; }
+.ar-talent:hover { background: var(--survol); }
+.ar-talent .icon { border-radius: 8px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7), 0 0 0 2px rgba(233, 199, 126, .55); }
+.ar-talent-txt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; line-height: 1.3; }
+.ar-talent-nom { font-weight: 600; color: var(--texte); }
+.ar-talent-rang { font-size: .75rem; color: var(--or); white-space: nowrap; }
+.ar-talent-desc { grid-column: 1 / -1; font-size: .78rem; color: var(--texte-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* --- Métiers : le niveau de chaque métier (armurerie), puis ce que l'addon partage */
+.ar-metiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; margin-bottom: 6px; }
+.ar-metier { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 12px; padding: 9px 14px; background: rgba(150, 180, 235, .04); border: 1px solid var(--ligne); border-radius: 12px; }
+.ar-metier .icon { grid-row: 1 / 3; border-radius: 50%; }
+.ar-metier-nom { font-weight: 600; color: var(--texte); }
+a.ar-metier { text-decoration: none; transition: border-color .2s, background-color .2s; }
+a.ar-metier:hover { border-color: rgba(79, 217, 207, .4); background: var(--turquoise-voile); }
+a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
+.ar-p-metiers .gd-mt:empty { display: none; }
+.ar-metier .gd-rang { display: flex; }
+.ar-metier .gd-rang-barre { flex: 1 1 auto; width: auto; }
+.ar-metier .gd-rang-txt { min-width: 0; text-align: right; }
+.ar-p-metiers .gd-mt { margin-top: 14px; }
+.ar-p-metiers .lv-page { margin-top: 18px; }
+
+/* --- Collections : mascottes et montures en tuiles */
+.ar-collec-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+.ar-collec-compte { font-size: .84rem; color: var(--texte-3); }
+.ar-collec-cherche { margin-left: auto; min-width: 220px; min-height: 38px; padding: 6px 14px; color: var(--texte); background: rgba(3, 7, 16, .45); border: 1px solid var(--ligne-forte); border-radius: 999px; font: inherit; }
+.ar-collec-cherche:focus { outline: none; border-color: var(--turquoise); box-shadow: 0 0 0 3px var(--turquoise-voile); }
+.ar-collec { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.ar-tuile { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 0 0 12px; overflow: hidden; text-align: center; background: rgba(150, 180, 235, .04); border: 1px solid var(--ligne); border-radius: 14px; transition: border-color .25s, transform .25s var(--doux); }
+.ar-tuile:hover { border-color: rgba(79, 217, 207, .45); transform: translateY(-2px); }
+.ar-tuile-img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: rgba(3, 7, 16, .5); margin-bottom: 6px;
+  -webkit-mask-image: radial-gradient(75% 75% at 50% 45%, #000 55%, transparent 100%); mask-image: radial-gradient(75% 75% at 50% 45%, #000 55%, transparent 100%); }
+.ar-tuile-img.rate { visibility: hidden; }
+.ar-tuile-nom { padding: 0 10px; font-weight: 600; font-size: .9rem; }
+.ar-tuile-nom:not([class*="q-"]) { color: var(--ivoire); }
+.ar-tuile-sous { font-size: .74rem; color: var(--texte-3); }
+
+/* --- JcJ */
+.ar-jcj-faits { margin-bottom: 16px; }
+.ar-jcj-titre { font-weight: 500; color: var(--or); }
+.ar-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.ar-table th { padding: 6px 10px; text-align: left; font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); border-bottom: 1px solid var(--ligne-forte); }
+.ar-table td { padding: 9px 10px; border-bottom: 1px solid var(--ligne); font-variant-numeric: tabular-nums; }
+.ar-table td:not(:first-child), .ar-table th:not(:first-child) { text-align: right; }
+.ar-jauge-td { width: 32%; white-space: nowrap; }
+.ar-jauge { display: inline-block; width: calc(100% - 52px); height: 8px; vertical-align: middle; background: rgba(150, 180, 235, .1); border-radius: 999px; overflow: hidden; }
+.ar-jauge > span { display: block; height: 100%; background: linear-gradient(90deg, var(--turquoise-sombre), var(--turquoise)); border-radius: inherit; }
+.ar-jauge-txt { display: inline-block; width: 46px; color: var(--texte-2); }
+
+/* --- Réputation : une barre par faction, à la couleur de l'humeur */
+.ar-reps { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+.ar-rep-groupe { padding: 12px 14px; background: rgba(150, 180, 235, .04); border: 1px solid var(--ligne); border-radius: 14px; }
+.ar-rep { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nom rang" "barre barre" "val val"; gap: 3px 10px; padding: 7px 0; }
+.ar-rep + .ar-rep { border-top: 1px solid var(--ligne); }
+.ar-rep-nom { grid-area: nom; font-weight: 600; }
+.ar-rep-rang { grid-area: rang; font-size: .82rem; font-weight: 600; color: var(--h); }
+.ar-rep-barre { grid-area: barre; height: 8px; background: rgba(150, 180, 235, .1); border-radius: 999px; overflow: hidden; }
+.ar-rep-barre > span { display: block; height: 100%; background: var(--h); border-radius: inherit; box-shadow: 0 0 10px -2px var(--h); }
+.ar-rep-val { grid-area: val; font-size: .74rem; color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.ar-rep.h-hai, .ar-rep.h-hostile { --h: #ff6b5e; }
+.ar-rep.h-inamical { --h: #ff9f5a; }
+.ar-rep.h-neutre { --h: #e8cf5a; }
+.ar-rep.h-amical { --h: #6ee7a8; }
+.ar-rep.h-honore { --h: #4fd9cf; }
+.ar-rep.h-revere { --h: #58b8ff; }
+.ar-rep.h-exalte { --h: var(--or); }
+
+/* --- Écrans étroits */
+@media (max-width: 1100px) {
+  .ar-perso { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ar-scene { grid-column: 1 / -1; grid-row: 1; min-height: 440px; margin-bottom: 12px; }
+}
+@media (max-width: 760px) {
+  .ar-hero { grid-template-columns: auto minmax(0, 1fr); }
+  .ar-hero-droite { grid-column: 1 / -1; justify-items: start; }
+  .ar-hero-liens { justify-content: flex-start; }
+  .ar-hero h1 { font-size: 2rem; }
+  .ar-avatar { width: 64px; height: 64px; }
+  .ar-perso, .ar-perso.sans-rendu { grid-template-columns: minmax(0, 1fr); }
+  .ar-case.droite { grid-template-columns: auto minmax(0, 1fr); text-align: left; }
+  .ar-case.droite .ar-ic { order: 0; }
+  .ar-reps { grid-template-columns: minmax(0, 1fr); }
+  .lv-onglets.ar-onglets { display: flex; flex-wrap: wrap; justify-content: center; width: auto; border-radius: 18px; }
+  .ar-onglets .lv-onglet { flex: none; flex-direction: row; min-height: 36px; padding: 6px 13px; font-size: .82rem; border-radius: 999px; }
+  .ar-scene { min-height: 380px; }
+  .ar-talents { grid-template-columns: minmax(0, 1fr); }
+  .ar-collec-cherche { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .ar-tuile { transition: none; } .ar-tuile:hover { transform: none; } }
