@@ -13,7 +13,7 @@
      #/                          Accueil de la guilde
      #/membres[?q=…&classe=…]   les membres
      #/membre/<clé>[/<métier>[/<recette>]]   un membre : son profil, puis sa fenêtre de métier s'il partage ses métiers (clé = nom, nom-surnom si deux membres portent le même nom)
-     #/membre/<clé>/<onglet>[/montures]   la fiche d'un membre de l'armurerie, ouverte sur un onglet : talents, metiers, collections, jcj, reputation
+     #/membre/<clé>/<onglet>[/montures]   la fiche d'un membre de l'armurerie, ouverte sur un onglet : talents, collections, jcj, reputation
      #/metiers[?q=…]             la rubrique Métiers : « Qui sait faire… ? », les métiers, les nouveautés, les derniers membres vus
      #/metiers/envoyer           coller son code (/lbf code) pour apparaître tout de suite
      #/metiers/emplacement/<clé>[/<type>] ce que la guilde sait faire pour un emplacement (tête, torse, armes…) : pièces et enchantements ;
@@ -1100,7 +1100,7 @@
   // Melvin (14/12) : « remonter la même chose que l'armurerie officielle, sans copier-coller, on garde notre identité ». Ce que montre la fiche
   // officielle (personnage, talents, métiers, collections, JcJ, réputation), à la façon du site, en onglets. Données : data/equipement.json >
   // persos[adresse] (pièces, niveau d'objet, spé, fiche) et data/fiches/<persos[adresse].fiche>.json, écrits par le robot des Membres (relus toutes les 2 h).
-  const ONGLETS_AR = [["personnage", "Personnage"], ["talents", "Talents"], ["metiers", "Métiers"], ["collections", "Collections"], ["jcj", "JcJ"], ["reputation", "Réputation"]];
+  const ONGLETS_AR = [["personnage", "Personnage"], ["talents", "Talents"], ["collections", "Collections"], ["jcj", "JcJ"], ["reputation", "Réputation"]];
   const FICHES_AR = new Map();
   const chargerFiche = (cle) => {
     if (!cle || !/^[0-9a-f]{6,40}$/.test(cle)) return Promise.resolve(null);
@@ -1173,9 +1173,10 @@
         imgIcone(rg, ic, "md"), h("div", { class: "ar-talent-txt" }, h("span", { class: "ar-talent-nom" }, nom), h("span", { class: "ar-talent-rang" }, `Rang ${rang}`),
           desc ? h("span", { class: "ar-talent-desc" }, desc) : null)))))));
   }
-  function panneauMetiers(o, f) {
+  // Les métiers en tête de la fiche (Melvin, 14/12 : « connaître les métiers du personnage c'était bien, puis en dessous son armurerie ») : le niveau
+  // de chaque métier d'après l'armurerie, ses recharges et ses dernières recettes, puis la fenêtre de ses recettes (addon), avant l'armurerie
+  function metiersDuProfil(o, f) {
     const { m, tousMetiers, artisanat, page, params } = o;
-    // le niveau de chaque métier d'après l'armurerie ; un métier dont l'addon a les recettes ouvre sa fenêtre plus bas
     const ouvrirFenetre = (cle) => (ev) => {
       if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
@@ -1189,19 +1190,19 @@
       return h(fen ? "a" : "div", { class: `ar-metier${fen ? " lien" : ""}`, href: fen ? lienMembre(m, cle) : null, onclick: fen ? ouvrirFenetre(cle) : null }, icone(iconeMetier(cle), "md"),
         h("span", { class: "ar-metier-nom" }, METIERS[cle] ? nomMetier(cle) : String(cle)), barreRang({ rang: pts, max }));
     });
-    const bloc = [];
-    if (barres.length) bloc.push(h("div", { class: "ar-metiers" }, barres));
+    const resume = [];
+    if (barres.length) resume.push(h("div", { class: "ar-metiers" }, barres));
     if (!m) {
-      bloc.push(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
+      resume.push(h("p", { class: "gd-pas-partage" }, ERREUR === "lecture" || ERREUR === "fichier" ? "Les métiers de la guilde n'ont pas pu être lus pour l'instant."
         : ["Recettes pas encore partagées : ", h("a", { href: lienAddon(ADDON_METIERS) }, `l'addon ${nomAddonMetiers()} ›`)]));
-      return bloc;
+      return { resume: h("div", { class: "ar-hero-metiers" }, resume), fenetre: null };
     }
-    bloc.push(metiersDuMembre(m, tousMetiers, artisanat, () => page, barres.length > 0));
-    if (artisanat.length) {
-      page.append(fenetreMembre(m, artisanat, params[1] === "metiers" ? null : params[1], params[2]));
-      bloc.push(page);
-    } else bloc.push(h("p", { class: "ar-vide" }, "Aucune recette relevée pour l'instant."));
-    return bloc;
+    resume.push(metiersDuMembre(m, tousMetiers, artisanat, () => page, barres.length > 0));
+    if (!artisanat.length) resume.push(h("p", { class: "ar-vide" }, "Aucune recette relevée pour l'instant."));
+    // l'adresse peut nommer un métier (#/membre/<clé>/<métier>[/<recette>]) ; un onglet de l'armurerie n'en est pas un
+    const voulu = ONGLETS_AR.some((x) => x[0] === params[1]) || params[1] === "metiers" ? null : params[1];
+    if (artisanat.length) page.append(fenetreMembre(m, artisanat, voulu, voulu ? params[2] : null));
+    return { resume: h("div", { class: "ar-hero-metiers" }, resume), fenetre: artisanat.length ? page : null };
   }
   function panneauCollections(f, rg, qui, sousVoulu) {
     const mascottes = (f && f.mascottes) || { total: 0, L: [] }, montures = (f && f.montures) || { total: 0, L: [] };
@@ -1277,6 +1278,7 @@
       const avatar = f ? srcRendu(rg, f.rendu, "avatar.jpg") : null;
       const fait = (t, v) => (v != null && v !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, t), h("dd", {}, v)) : null);
       const majLe = f && f.maj ? quand(new Date(f.maj * 1000).toISOString()) : e && e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
+      const metiers = metiersDuProfil(o, f);
       const hero = h("section", { class: "frame ar-hero" },
         avatar ? h("img", { class: `ar-avatar b-${p.classe}`, src: avatar, alt: "", decoding: "async", onerror() { this.remove(); } }) : null,
         h("div", { class: "ar-hero-id" },
@@ -1291,18 +1293,18 @@
           h("div", { class: "ar-hero-liens" }, majLe ? h("span", { class: "ar-maj" }, `Armurerie ${majLe}`) : null, vuLe ? h("span", { class: "ar-maj" }, `Addon ${vuLe}`) : null,
             officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : null)),
         homonymes.length ? h("p", { class: "gd-homonymes ar-homonymes" }, homonymes.length > 1 ? "D'autres membres portent ce nom : " : "Un autre membre porte ce nom : ",
-          homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null);
-      // Les onglets qui ont quelque chose à montrer ; l'adresse choisit le premier ouvert (#/membre/<clé>/<onglet>, ou un métier : Métiers)
+          homonymes.map((x, i) => [i ? ", " : null, h("a", { class: classeCss(x), href: lienMembre(x) }, x.surnom ? `${x.nom} ${x.surnom}` : x.nom)])) : null,
+        metiers.resume);
+      // Les onglets qui ont quelque chose à montrer ; l'adresse choisit le premier ouvert (#/membre/<clé>/<onglet>)
       const dessins = {
         personnage: () => panneauPersonnage(e, f, rg),
         talents: f && (f.talents || []).length ? () => panneauTalents(f, rg) : null,
-        metiers: (f && (f.metiers || []).length) || m ? () => panneauMetiers(o, f) : null,
         collections: f && (f.mascottes || f.montures) ? () => panneauCollections(f, rg, qui, params[2]) : null,
         jcj: f && f.jcj ? () => panneauJcj(f, titre) : null,
         reputation: f && (f.reputs || []).length ? () => panneauReputation(f) : null,
       };
       const ids = ONGLETS_AR.map((x) => x[0]).filter((k) => dessins[k]);
-      let actif = ids.includes(params[1]) ? params[1] : params[1] && dessins.metiers ? "metiers" : "personnage";
+      let actif = ids.includes(params[1]) ? params[1] : "personnage";
       const corps = h("div", { class: "ar-corps" });
       const panneaux = {};
       const boutons = {};
@@ -1316,7 +1318,7 @@
       };
       const onglets = h("div", { class: "lv-onglets ar-onglets", role: "tablist" }, ids.map((k) => (boutons[k] = h("button", { type: "button", class: "lv-onglet", role: "tab",
         onclick: () => ouvrir(k, true) }, ONGLETS_AR.find((x) => x[0] === k)[1]))));
-      fill(zone, hero, h("section", { class: "frame ar-cadre" }, onglets, corps));
+      fill(zone, hero, metiers.fenetre, h("section", { class: "frame ar-cadre" }, onglets, corps));
       ouvrir(actif, false);
     });
     return zone;
