@@ -1,6 +1,7 @@
 name: Membres de la guilde
 
-# La rubrique Membres du site, relue sur l'armurerie officielle toutes les heures, même quand aucun PC n'est allumé. GitHub saute la plupart
+# La rubrique Membres du site, relue sur l'armurerie officielle toutes les heures, même quand aucun PC n'est allumé ; la fiche de chaque
+# membre (équipement, talents, collections, JcJ, réputation) se relit toutes les 2 h (14/12). GitHub saute la plupart
 # de ses passages programmés : le relais Cloudflare (service/worker.js, Cron Trigger) le lance chaque heure par workflow_dispatch ; le cron d'ici reste en secours.
 on:
   schedule:
@@ -32,7 +33,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/*.json  # membres.json et equipement.json (un fichier absent ne fait pas échouer)
+          git add -A data/  # membres.json, equipement.json et fiches/ (les fiches des membres partis s'en vont aussi)
           if git diff --cached --quiet; then echo "Rien de changé."; exit 0; fi
           git commit -m "Membres : mise à jour depuis l'armurerie"
           # le site a pu changer pendant la relecture (une publication, un autre passage) : on se remet à niveau ; en cas de conflit, nos fichiers
