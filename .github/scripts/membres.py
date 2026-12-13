@@ -267,7 +267,9 @@ def maj_equipement(membres):
         e = persos.get(m["adresse"])
         if not e:
             return (0, 0)
-        if e.get("ilvl") != m.get("ilvl") or e.get("niveau") != m.get("niveau") or "spe" not in e or not e.get("fiche"):
+        # une fiche annoncée dont le fichier manque (14/12 : un passage l'avait lue sans l'enregistrer) se relit tout de suite
+        if (e.get("ilvl") != m.get("ilvl") or e.get("niveau") != m.get("niveau") or "spe" not in e or not e.get("fiche")
+                or not (FICHES / f"{e['fiche']}.json").exists()):
             return (1, e.get("lu") or 0)
         if maintenant - (e.get("lu") or 0) > RELIRE:
             return (2, e.get("lu") or 0)
