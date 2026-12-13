@@ -1131,12 +1131,16 @@
   function caseAr(x, slot, rg, cote) {
     if (!x) return h("div", { class: `ar-case ${cote} vide` }, h("span", { class: "ar-ic ar-trou", "aria-hidden": "true" }), h("div", { class: "ar-txt" }, h("span", { class: "ar-sous" }, EQ_NOMS[slot] || slot)));
     const q = qualite(x.q);
+    // Melvin (14/12) : « que tout reste aligné, pour tous les membres » : une case a toujours la même hauteur, une ligne par information
+    // (nom, enchantement, niveau d'objet), coupée au besoin (le texte entier au survol) ; sous le perso, la place de chaque ligne est gardée
+    const ench = (x.e || []).filter(Boolean).join(" · ");
+    const arme = cote === "arme";
     return h("div", { class: `ar-case ${cote}` },
       lienWh("item", x.id, imgIcone(rg, x.i, "lg", q), "ar-ic"),
       h("div", { class: "ar-txt" },
         lienWh("item", x.id, x.n || `Objet ${x.id}`, `ar-nom q-${q}`),
-        (x.e || []).map((e) => h("span", { class: "ar-ench" }, e)),
-        x.l ? h("span", { class: "ar-sous" }, `Niveau d'objet ${x.l}`) : null));
+        ench || arme ? h("span", { class: "ar-ench", title: ench || null }, ench) : null,
+        x.l || arme ? h("span", { class: "ar-sous" }, x.l ? `Niveau d'objet ${x.l}` : "") : null));
   }
   function panneauPersonnage(e, f, rg) {
     const niveaux = new Map(((e && e.pieces) || []).filter((x) => x.l).map((x) => [x.id, x.l]));
