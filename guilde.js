@@ -1189,7 +1189,7 @@
           rendu ? figureRendu(rendu, f.cadre) : null,
           h("div", { class: "ar-armes" }, EQ_ARMES.filter((s) => par.get(s)).map((s) => caseAr(par.get(s), s, rg, "arme")))),
         col(EQ_DROITE, "droite")),
-      carac.length ? h("section", { class: "ar-carac" }, h("p", { class: "ar-stats-titre" }, "Caractéristiques, sans les buffs"),
+      carac.length ? h("section", { class: "ar-carac" },
         h("div", { class: "ar-carac-liste" }, carac.map(([en, v]) => h("div", { class: "ar-carac-case" },
           h("b", {}, en === "CRITICALSTRIKE" ? `${Math.round(v)} %` : nb(v)), h("span", {}, CARAC[en]))))) : null,
     ];
