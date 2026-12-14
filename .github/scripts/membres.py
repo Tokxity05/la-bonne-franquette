@@ -30,16 +30,12 @@ MAX_ONGLETS = int(os.environ.get("LBF_MAX_ONGLETS") or 100)  # membres dont on r
 # Une fiche se relit toutes les 2 h ; le passage est horaire (et lancé à une minute qui varie) : 1 h 45 laisse la marge
 RELIRE = 2 * 3600 - 15 * 60
 # la façon de lire une fiche : une entrée d'une version plus ancienne se relit au passage suivant (2 : le cadre du perso sur son rendu, et les rendus
-# dont l'adresse n'a que deux nombres, 14/12)
-VERSION = 2
+# dont l'adresse n'a que deux nombres, 14/12 ; 3 : les huit caractéristiques de l'armurerie, 14/12)
+VERSION = 3
 ONGLETS = ["collections/pets", "collections/mounts", "pvp", "reputation"]
 # Ligne de compétence du jeu -> métier (les clés du site)
 LIGNES = {129: "firstaid", 164: "blacksmithing", 165: "leatherworking", 171: "alchemy", 182: "herbalism", 185: "cooking", 186: "mining",
           197: "tailoring", 202: "engineering", 333: "enchanting", 356: "fishing", 393: "skinning"}
-# Les caractéristiques que Forever connaît (l'armurerie donne aussi celles du jeu actuel : hâte, maîtrise, polyvalence… toujours à 0)
-STATS = {"HEALTH": "vie", "MANA": "mana", "STRENGTH": "for", "AGILITY": "agi", "INTELLECT": "int", "STAMINA": "end", "CRITICALSTRIKE": "crit",
-         "ATTACKPOWER": "pa", "ATTACKSPEED": "vit", "ATTACKDPS": "dps", "SPELLPOWER": "ps", "MANAREGEN": "regen", "ARMOR": "armure",
-         "DODGE": "esq", "PARRY": "par", "BLOCK": "blo"}
 # Depuis le 25/11, l'armurerie ne donne plus le niveau d'objet (ni la moyenne du roster, ni celui des pièces) : on le calcule d'après la table
 # des niveaux tirée du client du jeu (data/niveaux-objets.json, publiée par guilde.py)
 NIVEAUX = SORTIE.parent / "niveaux-objets.json"
@@ -218,17 +214,10 @@ def fiche_perso(c):
                      "t": [[t.get("id"), t.get("name"), t.get("rank"), num(r"/icons/\d+/(\d+)\.jpg", (t.get("icon") or {}).get("url")), t.get("description")]
                            for t in s.get("talents") or [] if isinstance(t, dict)]}
                     for s in c.get("specs") or [] if isinstance(s, dict) and (s.get("spentPoints") or 0) > 0]
-    st = {}
-    for g in (c.get("stats") or {}).get("groups") or []:
-        for x in g.get("stats") or []:
-            k, v = STATS.get(x.get("enum")), x.get("value") or {}
-            if not k:
-                if x.get("enum") == "DAMAGE" and (v.get("min") or {}).get("value") is not None:
-                    st["deg"] = [int(v["min"]["value"]), int((v.get("max") or {}).get("value") or v["min"]["value"])]
-                continue
-            if v.get("value") is not None:
-                st[k] = arrondi(v["value"])
-    f["stats"] = st
+    # Les huit valeurs que l'armurerie montre sous le perso (stats.overview : vie, mana, énergie ou rage, attributs, coup critique, esprit), sans
+    # les buffs. Melvin (14/12) : les autres (puissance des sorts, régénération, dégâts…) ne disaient pas ce que le jeu montre, elles sont retirées
+    f["carac"] = [[x["enum"], arrondi((x.get("value") or {}).get("value"))] for x in (c.get("stats") or {}).get("overview") or []
+                  if isinstance(x, dict) and x.get("enum") and isinstance((x.get("value") or {}).get("value"), (int, float))]
     f["metiers"] = [[LIGNES.get(p.get("id"), p.get("name")), ((p.get("tiers") or [{}])[-1]).get("skillPoints"), ((p.get("tiers") or [{}])[-1]).get("maxSkillPoints")]
                     for k in ("primaries", "secondaries") for p in (c.get("professions") or {}).get(k) or [] if isinstance(p, dict)]
     pvp = c.get("pvp") or {}
