@@ -1109,7 +1109,7 @@
   };
   const RENDER = "https://render.worldofwarcraft.com";
   const regionOk = (rg) => (/^[a-z]{2}$/.test(rg || "") ? rg : "eu");
-  const srcRendu = (rg, r, sorte) => (/^\d+\/\d+\/\d+$/.test(r || "") ? `${RENDER}/forever-${regionOk(rg)}/character/${r}-${sorte}` : null);
+  const srcRendu = (rg, r, sorte) => (/^\d+(\/\d+){1,2}$/.test(r || "") ? `${RENDER}/forever-${regionOk(rg)}/character/${r}-${sorte}` : null);
   const srcPnj = (rg, id) => `${RENDER}/forever-${regionOk(rg)}/npcs/zoom/creature-display-${Number(id)}.jpg`;
   function imgIcone(rg, n, taille, q) {
     if (!Number.isFinite(Number(n)) || !n) return icone(null, taille, q);
