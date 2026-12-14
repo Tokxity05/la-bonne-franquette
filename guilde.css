@@ -1211,9 +1211,14 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-panneau[hidden] { display: none; }
 
 /* --- Personnage : l'équipement autour du perso, comme la fenêtre du jeu */
-.ar-perso { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px) minmax(0, 1fr); gap: 0 18px; align-items: stretch; }
+/* Melvin (14/12 : un enchantement coupé, « que ça ne se reproduise sur aucune pièce ») : rien n'est coupé, un nom ou un enchantement long passe à la ligne ;
+   les deux colonnes partagent les mêmes rangées (subgrid, --rangs posé par guilde.js > panneauPersonnage) : la case de gauche et celle de droite d'une rangée
+   grandissent ensemble, tout reste aligné */
+.ar-perso { --rangs: 8; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px) minmax(0, 1fr); grid-template-rows: repeat(var(--rangs), minmax(64px, auto)); gap: 4px 18px; align-items: stretch; }
 /* des rangées de même hauteur des deux côtés : la tête face aux mains, quoi qu'il y ait dans chaque case */
-.ar-col { display: grid; grid-auto-rows: 64px; gap: 4px; align-content: start; }
+.ar-col { display: grid; grid-row: 1 / span var(--rangs); grid-template-rows: subgrid; }
+.ar-col.gauche { grid-column: 1; }
+.ar-col.droite { grid-column: 3; }
 .ar-case { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; padding: 6px 10px; border-radius: 12px; transition: background-color .2s; }
 .ar-case:hover { background: var(--survol); }
 .ar-case.droite { grid-template-columns: minmax(0, 1fr) auto; text-align: right; }
@@ -1223,28 +1228,29 @@ a.gd-recharge:hover { text-decoration: none; filter: brightness(1.18); }
 .ar-ic .icon.lg { width: 44px; height: 44px; border-radius: 9px; }
 .ar-trou { display: inline-block; width: 44px; height: 44px; border: 1px dashed var(--ligne-forte); border-radius: 9px; }
 .ar-txt { min-width: 0; display: grid; gap: 1px; line-height: 1.28; }
-.ar-nom, .ar-ench, .ar-sous { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-nom, .ar-ench, .ar-sous { display: block; min-width: 0; overflow-wrap: anywhere; }
 .ar-nom { font-size: .93rem; font-weight: 600; }
 .ar-ench { font-size: .78rem; color: var(--q-uncommon); }
 .ar-sous { font-size: .72rem; color: var(--texte-3); }
 
 /* La scène : le perso dans une figure carrée (cadrée par guilde.js > figureRendu, son sol en --sol), les armes dessous, jamais sur lui */
-.ar-scene { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; border-radius: 18px; overflow: hidden;
+.ar-scene { position: relative; grid-column: 2; grid-row: 1 / span var(--rangs); display: grid; grid-template-rows: minmax(0, 1fr) auto; border-radius: 18px; overflow: hidden;
   background: radial-gradient(80% 60% at 50% 30%, rgba(120, 150, 230, .10), transparent 70%), rgba(3, 7, 16, .35); border: 1px solid var(--ligne); }
 .ar-figure { position: relative; align-self: end; justify-self: center; width: 100%; max-width: 460px; aspect-ratio: 1; overflow: hidden;
   background: radial-gradient(48% 20% at 50% calc(var(--sol, .9) * 100%), rgba(79, 217, 207, .24), transparent 70%); }
 .ar-figure::after { content: ""; position: absolute; left: 30%; right: 30%; top: calc(var(--sol, .9) * 100% - 9px); height: 18px; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); pointer-events: none; }
 .ar-rendu { position: absolute; z-index: 1; height: auto; max-width: none; }
 /* les armes : des colonnes égales, alignées ligne à ligne (icône, nom sur deux lignes, enchantement, niveau d'objet) */
-.ar-armes { position: relative; z-index: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 136px); justify-content: center; align-items: start; gap: 6px; padding: 6px 8px 10px; border-top: 1px solid var(--ligne); background: rgba(4, 7, 14, .35); }
-.ar-perso.sans-rendu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ar-perso.sans-rendu .ar-scene { grid-column: 1 / -1; grid-row: 2; min-height: 0; margin-top: 8px; background: none; border: 0; border-top: 1px solid var(--ligne); border-radius: 0; }
+/* les armes côte à côte, chaque ligne (icône, nom, enchantement, niveau) à la même hauteur d'une arme à l'autre */
+.ar-armes { position: relative; z-index: 2; grid-row: 2; display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 136px); justify-content: center; gap: 2px 6px; padding: 6px 8px 10px; border-top: 1px solid var(--ligne); background: rgba(4, 7, 14, .35); }
+.ar-perso.sans-rendu { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rangs), minmax(64px, auto)) auto; }
+.ar-perso.sans-rendu .ar-col.droite { grid-column: 2; }
+.ar-perso.sans-rendu .ar-scene { grid-column: 1 / -1; grid-row: -2 / -1; min-height: 0; margin-top: 8px; background: none; border: 0; border-top: 1px solid var(--ligne); border-radius: 0; }
 .ar-perso.sans-rendu .ar-armes { background: none; border-top: 0; }
-.ar-case.arme { grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; gap: 6px; text-align: center; padding: 6px 4px; }
-.ar-case.arme .ar-txt { width: 100%; }
-.ar-case.arme .ar-nom { font-size: .8rem; line-height: 1.25; height: 2.5em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.ar-case.arme .ar-ench, .ar-case.arme .ar-sous { font-size: .7rem; min-height: 1.28em; }
-.ar-case.arme .ar-ench { height: 2.56em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.ar-case.arme { grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; row-gap: 2px; text-align: center; padding: 6px 4px; }
+.ar-case.arme .ar-txt { display: contents; }
+.ar-case.arme .ar-nom { font-size: .8rem; line-height: 1.25; }
+.ar-case.arme .ar-ench, .ar-case.arme .ar-sous { font-size: .7rem; line-height: 1.28; }
 
 /* Les caractéristiques, en petits groupes sous l'équipement */
 .ar-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ligne); }
@@ -1333,8 +1339,11 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 
 /* --- Écrans étroits */
 @media (max-width: 1100px) {
-  .ar-perso { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ar-perso { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto repeat(var(--rangs), minmax(64px, auto)); }
   .ar-scene { grid-column: 1 / -1; grid-row: 1; margin-bottom: 12px; }
+  .ar-col { grid-row: 2 / span var(--rangs); }
+  .ar-col.droite { grid-column: 2; }
+  .ar-perso.sans-rendu .ar-col { grid-row: 1 / span var(--rangs); }
 }
 @media (max-width: 760px) {
   .ar-hero { grid-template-columns: auto minmax(0, 1fr); }
@@ -1342,7 +1351,9 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
   .ar-hero-liens { justify-content: flex-start; }
   .ar-hero h1 { font-size: 2rem; }
   .ar-avatar { width: 64px; height: 64px; }
-  .ar-perso, .ar-perso.sans-rendu { grid-template-columns: minmax(0, 1fr); }
+  .ar-perso, .ar-perso.sans-rendu { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .ar-perso .ar-col, .ar-perso.sans-rendu .ar-col, .ar-perso.sans-rendu .ar-col.droite { grid-column: 1; grid-row: auto; grid-template-rows: none; grid-auto-rows: minmax(64px, auto); gap: 4px; }
+  .ar-perso .ar-scene, .ar-perso.sans-rendu .ar-scene { grid-column: 1; grid-row: auto; }
   .ar-case.droite { grid-template-columns: auto minmax(0, 1fr); text-align: left; }
   .ar-case.droite .ar-ic { order: 0; }
   .ar-reps { grid-template-columns: minmax(0, 1fr); }
