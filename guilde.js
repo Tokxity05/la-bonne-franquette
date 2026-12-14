@@ -1117,14 +1117,17 @@
       decoding: "async", onerror() { this.replaceWith(icone(null, taille, q)); } });
   }
   const nb = (v) => (typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : String(v));
-  const enPct = (v) => `${nb(v)} %`;
-  const STATS_AR = [
-    ["Général", [["vie", "Points de vie"], ["mana", "Mana", null, true]]],
-    ["Attributs", [["for", "Force"], ["agi", "Agilité"], ["int", "Intelligence"], ["end", "Endurance"]]],
-    ["Attaque", [["deg", "Dégâts", (v) => `${v[0]} – ${v[1]}`], ["vit", "Vitesse"], ["dps", "Dégâts par seconde"], ["pa", "Puissance d'attaque"], ["crit", "Critique", enPct]]],
-    ["Sorts", [["ps", "Puissance des sorts", null, true], ["regen", "Régénération du mana", null, true]]],
-    ["Défense", [["armure", "Armure"], ["esq", "Esquive", enPct], ["par", "Parade", enPct, true], ["blo", "Blocage", enPct, true]]],
-  ];
+  // Les huit valeurs que l'armurerie officielle montre sous le perso, sans les buffs (fiche.carac, dans son ordre). Melvin (14/12) : nos autres chiffres
+  // (puissance des sorts, régénération, dégâts…) ne disaient pas ce que le jeu montre, « même avec et sans les buffs » : retirés
+  const CARAC = { HEALTH: "Vie", MANA: "Mana", ENERGY: "Énergie", RAGE: "Rage", FOCUS: "Focalisation", STRENGTH: "Force", INTELLECT: "Intelligence",
+    AGILITY: "Agilité", STAMINA: "Endurance", CRITICALSTRIKE: "Coup critique", SPIRIT: "Esprit" };
+  // une fiche relue avant le 14/12 (fiche.stats) : ce qu'elle a de ces huit valeurs, en attendant le passage suivant du robot
+  const CARAC_AVANT = [["vie", "HEALTH"], ["mana", "MANA"], ["for", "STRENGTH"], ["int", "INTELLECT"], ["agi", "AGILITY"], ["end", "STAMINA"], ["crit", "CRITICALSTRIKE"]];
+  function caracDe(f) {
+    if (f && Array.isArray(f.carac)) return f.carac.filter(([e, v]) => CARAC[e] && typeof v === "number");
+    const st = (f && f.stats) || {};
+    return CARAC_AVANT.filter(([k]) => typeof st[k] === "number" && !(k === "mana" && !st[k])).map(([k, e]) => [e, st[k]]);
+  }
   // L'humeur d'une réputation, aux couleurs du site
   const HUMEURS = { HATED: "hai", HOSTILE: "hostile", UNFRIENDLY: "inamical", NEUTRAL: "neutre", FRIENDLY: "amical", HONORED: "honore", REVERED: "revere", EXALTED: "exalte" };
 
@@ -1177,13 +1180,7 @@
     const col = (L, cote) => h("div", { class: `ar-col ${cote}` }, places(L).map((s) => caseAr(par.get(s), s, rg, cote)));
     const rangs = Math.max(places(EQ_GAUCHE).length, places(EQ_DROITE).length);
     const rendu = f ? srcRendu(rg, f.rendu, "main-raw.png") : null;
-    const st = (f && f.stats) || {};
-    const groupes = STATS_AR.map(([titre, L]) => {
-      const lignes = L.filter(([k, , , sansZero]) => st[k] != null && !(sansZero && !st[k]))
-        .map(([k, nom, fmt]) => h("div", { class: "ar-stat" }, h("dt", {}, nom), h("dd", {}, fmt ? fmt(st[k]) : nb(st[k]))));
-      if (titre === "Général" && e && e.ilvl != null) lignes.push(h("div", { class: "ar-stat" }, h("dt", {}, "Niveau d'objet"), h("dd", {}, String(e.ilvl))));
-      return lignes.length ? h("dl", { class: "ar-stats-groupe" }, h("p", { class: "ar-stats-titre" }, titre), lignes) : null;
-    }).filter(Boolean);
+    const carac = caracDe(f);
     return [
       // sans rendu (fiche pas encore relue, image refusée) : les deux colonnes, les armes dessous
       h("div", { class: `ar-perso${rendu ? "" : " sans-rendu"}`, style: `--rangs: ${rangs}` },
@@ -1192,7 +1189,9 @@
           rendu ? figureRendu(rendu, f.cadre) : null,
           h("div", { class: "ar-armes" }, EQ_ARMES.filter((s) => par.get(s)).map((s) => caseAr(par.get(s), s, rg, "arme")))),
         col(EQ_DROITE, "droite")),
-      groupes.length ? h("div", { class: "ar-stats" }, groupes) : null,
+      carac.length ? h("section", { class: "ar-carac" }, h("p", { class: "ar-stats-titre" }, "Caractéristiques, sans les buffs"),
+        h("div", { class: "ar-carac-liste" }, carac.map(([en, v]) => h("div", { class: "ar-carac-case" },
+          h("b", {}, en === "CRITICALSTRIKE" ? `${Math.round(v)} %` : nb(v)), h("span", {}, CARAC[en]))))) : null,
     ];
   }
   function panneauTalents(f, rg) {
