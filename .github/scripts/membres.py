@@ -29,6 +29,9 @@ MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 100)  # pages de personnage
 MAX_ONGLETS = int(os.environ.get("LBF_MAX_ONGLETS") or 100)  # membres dont on relit aussi les quatre autres onglets (ceux dont l'armurerie a changé)
 # Une fiche se relit toutes les 2 h ; le passage est horaire (et lancé à une minute qui varie) : 1 h 45 laisse la marge
 RELIRE = 2 * 3600 - 15 * 60
+# la façon de lire une fiche : une entrée d'une version plus ancienne se relit au passage suivant (2 : le cadre du perso sur son rendu, et les rendus
+# dont l'adresse n'a que deux nombres, 14/12)
+VERSION = 2
 ONGLETS = ["collections/pets", "collections/mounts", "pvp", "reputation"]
 # Ligne de compétence du jeu -> métier (les clés du site)
 LIGNES = {129: "firstaid", 164: "blacksmithing", 165: "leatherworking", 171: "alchemy", 182: "herbalism", 185: "cooking", 186: "mining",
@@ -208,7 +211,7 @@ def fiche_perso(c):
     """Ce que la page de personnage donne en plus de l'équipement : titre, rendu, talents, caractéristiques, métiers, rang JcJ."""
     f = {"maj": int(((c.get("lastUpdatedTimestamp") or {}).get("epoch") or 0) / 1000) or None, "titre": c.get("title"),
          "genre": ((c.get("gender") or {}).get("enum") or "").lower() or None}
-    m = re.search(r"/character/(\d+/\d+/\d+)-main", json.dumps(c.get("render") or {}) + json.dumps(c.get("media") or {}))
+    m = re.search(r"/character/(\d+(?:/\d+){1,2})-main", json.dumps(c.get("render") or {}) + json.dumps(c.get("media") or {}))
     f["rendu"] = m.group(1) if m else None
     # un arbre par spé où il y a des points, ses talents appris (l'armurerie ne donne pas les autres)
     f["talents"] = [{"id": s.get("id"), "n": s.get("name"), "pts": s.get("spentPoints"), "i": num(r"/icons/\d+/(\d+)\.jpg", (s.get("icon") or {}).get("url")),
@@ -345,7 +348,7 @@ def maj_equipement(membres):
             return (0, 0)
         # une fiche annoncée dont le fichier manque (14/12 : un passage l'avait lue sans l'enregistrer) se relit tout de suite
         if (e.get("ilvl") != m.get("ilvl") or e.get("niveau") != m.get("niveau") or "spe" not in e or not e.get("fiche")
-                or not (FICHES / f"{e['fiche']}.json").exists()):
+                or not (FICHES / f"{e['fiche']}.json").exists() or e.get("v") != VERSION):
             return (1, e.get("lu") or 0)
         if maintenant - (e.get("lu") or 0) > RELIRE:
             return (2, e.get("lu") or 0)
@@ -368,7 +371,7 @@ def maj_equipement(membres):
             FICHES.mkdir(parents=True, exist_ok=True)
             (FICHES / f"{cle}.json").write_text(json.dumps(fiche, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             ecrites += 1
-        persos[m["adresse"]] = {"lu": int(maintenant), "ilvl": m.get("ilvl"), "niveau": m.get("niveau"), "spe": spe, "pieces": pieces, "fiche": cle}
+        persos[m["adresse"]] = {"lu": int(maintenant), "ilvl": m.get("ilvl"), "niveau": m.get("niveau"), "spe": spe, "pieces": pieces, "fiche": cle, "v": VERSION}
         calculer(m)
         lus += 1
     # les fiches des membres partis s'en vont
