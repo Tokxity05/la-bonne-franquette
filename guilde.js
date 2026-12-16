@@ -1298,7 +1298,10 @@
       const titre = f && typeof f.titre === "string" && f.titre.includes("{name}") ? f.titre.replace("{name}", "").replace(/^[\s,]+|[\s,]+$/g, "") || null : null;
       const avatar = f ? srcRendu(rg, f.rendu, "avatar.jpg") : null;
       const fait = (t, v) => (v != null && v !== "" ? h("div", { class: "gd-fait" }, h("dt", {}, t), h("dd", {}, v)) : null);
-      const majLe = f && f.maj ? quand(new Date(f.maj * 1000).toISOString()) : e && e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
+      // deux heures (16/12, Melvin : « comment ça se fait que l'armurerie l'ait vu à 13h19 ? ») : celle où Blizzard a mis l'armurerie à jour (à la
+      // déconnexion du perso) et celle où le site l'a relue (toutes les 30 min)
+      const majLe = f && f.maj ? quand(new Date(f.maj * 1000).toISOString()) : null;
+      const luLe = e && e.lu ? quand(new Date(e.lu * 1000).toISOString()) : null;
       const metiers = metiersDuProfil(o, f);
       const hero = h("section", { class: "frame ar-hero" },
         avatar ? h("img", { class: `ar-avatar b-${qui.classe}`, src: avatar, alt: "", decoding: "async", onerror() { this.remove(); } }) : null,
@@ -1312,7 +1315,8 @@
           h("dl", { class: "gd-faits" }, fait("Niveau d'objet", e && e.ilvl != null ? String(e.ilvl) : p && p.ilvl != null ? String(p.ilvl) : null),
             f && f.jcj && f.jcj.vh ? fait("Victoires honorables", nb(f.jcj.vh)) : null,
             f && f.mascottes ? fait("Mascottes", String((f.mascottes.L || []).length)) : null, f && f.montures ? fait("Montures", String((f.montures.L || []).length)) : null),
-          h("div", { class: "ar-hero-liens" }, majLe ? h("span", { class: "ar-maj" }, `Armurerie ${majLe}`) : null, vuLe ? h("span", { class: "ar-maj" }, `Addon ${vuLe}`) : null,
+          h("div", { class: "ar-hero-liens" }, majLe ? h("span", { class: "ar-maj" }, `Armurerie mise à jour ${majLe}`) : null,
+            luLe ? h("span", { class: "ar-maj" }, `Relue ${luLe}`) : null, vuLe ? h("span", { class: "ar-maj" }, `Addon ${vuLe}`) : null,
             officielle ? lienOfficiel(officielle, p, "btn ghost gd-officielle-btn") : !armurerie ? h("span", { class: "ar-maj" }, "Pas sur l'armurerie") : null)),
         metiers);
       // Les onglets qui ont quelque chose à montrer ; l'adresse choisit le premier ouvert (#/membre/<clé>/<onglet>)
