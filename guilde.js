@@ -1869,7 +1869,7 @@
     if (grand) svg.style.setProperty("--n", String(n));
     else { svg.setAttribute("width", String(larg)); svg.setAttribute("height", String(haut)); }
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${pl(n, "essai")}`);
+    svg.setAttribute("aria-label", `${pl(n, "pull")}`);
     if (grand) for (const y of [0, haut / 2]) {
       const g = document.createElementNS(NS, "line");
       g.setAttribute("x1", "0"); g.setAttribute("x2", String(larg)); g.setAttribute("y1", String(y + .5)); g.setAttribute("y2", String(y + .5));
@@ -1888,7 +1888,7 @@
       r.setAttribute("rx", grand ? "3" : "1");
       r.setAttribute("class", e.kill ? "kill" : e === meilleur ? "meilleur" : "");
       const t = document.createElementNS(NS, "title");
-      t.textContent = `Essai ${i + 1} · ${e.kill ? "tué" : e.pct != null ? `${pourcent(e.pct)} restants` : "—"} · ${chrono(e.fin - e.debut)} · ${fJourCourt.format(new Date(e.debut))} ${fHeure.format(new Date(e.debut))}`;
+      t.textContent = `Pull ${i + 1} · ${e.kill ? "down" : e.pct != null ? `boss à ${pourcent(e.pct)}` : "—"} · ${chrono(e.fin - e.debut)} · ${fJourCourt.format(new Date(e.debut))} ${fHeure.format(new Date(e.debut))}`;
       r.append(t);
       svg.append(r);
     });
@@ -1908,15 +1908,15 @@
     return h("section", { class: "frame pr-focus" },
       h("div", { class: "pr-focus-portrait" }, h("img", { src: imageBoss(x.b, "portrait"), alt: "", decoding: "async", referrerpolicy: "no-referrer", onerror() { this.parentElement.classList.add("sans"); this.remove(); } })),
       h("div", { class: "pr-focus-corps" },
-        h("p", { class: "pr-sur" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En cours", h("span", { class: "ar-point", "aria-hidden": "true" }, "·"),
+        h("p", { class: "pr-sur" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En prog", h("span", { class: "ar-point", "aria-hidden": "true" }, "·"),
           v.raid.nom, nomVersion(v) ? [h("span", { class: "ar-point", "aria-hidden": "true" }, "·"), nomVersion(v)] : null),
         h("h2", { class: "pr-focus-nom" }, x.b.nom),
         h("dl", { class: "gd-faits pr-faits" },
-          fait("Meilleur essai", x.meilleur ? pourcent(x.meilleur.pct) : "—", "or"),
-          fait("Essais", String(x.E.length)),
+          fait("Meilleur pull", x.meilleur ? pourcent(x.meilleur.pct) : "—", "or"),
+          fait("Pulls", String(x.E.length)),
           fait("Temps de combat", dureeCombat(x.temps)),
-          fait("Dernier essai", majuscule(quand(new Date(x.dernier.debut).toISOString())))),
-        h("div", { class: "pr-graphe" }, h("div", { class: "pr-graphe-axe", "aria-hidden": "true" }, h("span", {}, "Tué"), h("span", {}, "50 %"), h("span", {}, "100 %")),
+          fait("Dernier pull", majuscule(quand(new Date(x.dernier.debut).toISOString())))),
+        h("div", { class: "pr-graphe" }, h("div", { class: "pr-graphe-axe", "aria-hidden": "true" }, h("span", {}, "Kill"), h("span", {}, "50 %"), h("span", {}, "100 %")),
           h("div", { class: "pr-graphe-zone" }, barresEssais(x.E, { grand: true }), soireesSous(x.E)))));
   }
 
@@ -1928,40 +1928,40 @@
     const versRangee = (b) => () => { const el = document.getElementById(`pr-b-${v.raid.id}-${b.id}`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.remove("eclaire"); void el.offsetWidth; el.classList.add("eclaire"); } };
     const etat = (x) => (x.kill ? "tue" : x.E.length ? "encours" : "rien");
     const mur = h("div", { class: "pr-mur", style: { "--n": String(v.total) } }, v.boss.map((x) => h("button", { type: "button", class: `pr-tranche ${etat(x)}`, onclick: versRangee(x.b),
-      title: `${x.b.nom} · ${x.kill ? `tué le ${jourFr(fJourMois, new Date(x.kill.debut))}` : x.meilleur ? `meilleur essai ${pourcent(x.meilleur.pct)}` : "pas encore essayé"}` },
+      title: `${x.b.nom} · ${x.kill ? `down le ${jourFr(fJourMois, new Date(x.kill.debut))}` : x.meilleur ? `meilleur pull ${pourcent(x.meilleur.pct)}` : "pas encore pull"}` },
       h("img", { src: imageBoss(x.b, "portrait"), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", onerror() { this.remove(); } }),
       h("span", { class: "pr-tranche-bas" }, h("span", { class: "pr-tranche-nom" }, x.b.nom),
         x.kill ? h("span", { class: "pr-tranche-etat" }, "✓") : x.meilleur ? h("span", { class: "pr-tranche-etat" }, pourcent(x.meilleur.pct)) : null))));
     const rangee = (x) => {
       const droite = x.kill
-        ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-tue" }, "Tué"), h("span", { class: "pr-date" }, `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`))
-        : x.meilleur ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-jauge", title: `Meilleur essai : ${pourcent(x.meilleur.pct)} de vie restante` },
+        ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-tue" }, "Down"), h("span", { class: "pr-date" }, `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`))
+        : x.meilleur ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-jauge", title: `Meilleur pull : boss à ${pourcent(x.meilleur.pct)}` },
           h("span", { style: { width: `${Math.max(2, 100 - x.meilleur.pct)}%` } })), h("span", { class: "pr-pct" }, pourcent(x.meilleur.pct)))
           : h("div", { class: "pr-col-etat" }, h("span", { class: "pr-rien" }, "—"));
       return h("div", { class: `pr-rangee ${etat(x)}`, id: `pr-b-${v.raid.id}-${x.b.id}` },
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom),
-          h("span", { class: "pr-rangee-sous" }, x.kill ? [`${pl(x.essais, "essai")}`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
-            : x.E.length ? `${pl(x.E.length, "essai")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore essayé")),
+          h("span", { class: "pr-rangee-sous" }, x.kill ? [`${pl(x.essais, "pull")}`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
+            : x.E.length ? `${pl(x.E.length, "pull")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore pull")),
         h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
-        h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au premier kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
+        h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au first kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
         droite);
     };
     return h("section", { class: "frame pr-raid", id: `pr-raid-${v.raid.id}` },
       h("header", { class: "pr-raid-tete" },
         h("div", { class: "pr-raid-id" }, h("h2", {}, v.raid.nom),
           h("p", { class: "pr-raid-ligne" }, nomVersion(v) ? h("span", { class: "pr-badge" }, nomVersion(v)) : null,
-            v.essaisTotal ? h("span", {}, `${pl(v.essaisTotal, "essai")} · ${dureeCombat(v.temps)} de combat`) : h("span", {}, "Pas encore de journal"),
+            v.essaisTotal ? h("span", {}, `${pl(v.essaisTotal, "pull")} · ${dureeCombat(v.temps)} de combat`) : h("span", {}, "Pas encore de log"),
             rangs.map(([t, n]) => h("span", { class: "pr-rang" }, `${t} `, h("b", {}, rangFr(nombre(n))))))),
-        h("div", { class: "pr-score", role: "img", "aria-label": `${v.tues} boss tués sur ${v.total}` },
+        h("div", { class: "pr-score", role: "img", "aria-label": `${v.tues} boss down sur ${v.total}` },
           h("span", { class: "pr-score-n" }, h("b", {}, String(v.tues)), h("span", {}, `/${v.total}`)),
           h("span", { class: "pr-segments", style: { "--n": String(v.total) } }, v.boss.map((x) => h("span", { class: etat(x) }))))),
       mur,
       h("div", { class: "pr-table" },
-        h("div", { class: "pr-rangee pr-entetes", "aria-hidden": "true" }, h("span", {}), h("span", {}, "Boss"), h("span", { class: "pr-col-barres" }, "Essais"),
+        h("div", { class: "pr-rangee pr-entetes", "aria-hidden": "true" }, h("span", {}), h("span", {}, "Boss"), h("span", { class: "pr-col-barres" }, "Pulls"),
           h("span", { class: "pr-col-temps" }, "Temps"), h("span", { class: "pr-col-etat" }, "État")),
         v.boss.map(rangee)),
-      lienGuildeWcl(zoneWcl) && v.essaisTotal ? h("p", { class: "pr-raid-pied" }, externe(lienGuildeWcl(zoneWcl), "pr-lien", "Tous les essais sur Warcraft Logs ↗")) : null);
+      lienGuildeWcl(zoneWcl) && v.essaisTotal ? h("p", { class: "pr-raid-pied" }, externe(lienGuildeWcl(zoneWcl), "pr-lien", "Tous les logs sur Warcraft Logs ↗")) : null);
   }
 
   function blocSoirees() {
@@ -1971,7 +1971,7 @@
     const L = (Array.isArray(PR.rapports) ? PR.rapports : []).filter((r) => r && (r.combats || []).some((c) => parRencontre.has(nombre(c[1]))))
       .sort((a, b) => (b.debut || 0) - (a.debut || 0)).slice(0, 6);
     if (!L.length) return null;
-    return cadre("Dernières soirées", h("div", { class: "pr-soirees" }, L.map((r) => {
+    return cadre("Derniers logs", h("div", { class: "pr-soirees" }, L.map((r) => {
       const d = new Date(r.debut);
       const raid = raidDeZone.get(nombre(r.zone));
       const parBoss = new Map();
@@ -1991,8 +1991,8 @@
       return h("a", { class: "pr-soiree", href: lienWcl(`/reports/${encodeURIComponent(r.code)}`), target: "_blank", rel: "noopener" },
         h("span", { class: "pr-cal", "aria-hidden": "true" }, h("span", {}, fSemaine.format(d).replace(".", "")), h("b", {}, fNumJour.format(d)), h("span", {}, fMois.format(d).replace(".", ""))),
         h("span", { class: "pr-soiree-id" }, h("span", { class: "pr-soiree-titre" }, r.titre || "Rapport"),
-          h("span", { class: "pr-soiree-sous" }, [raid ? raid.nom : null, `${kills ? `${pl(kills, "kill")} · ` : ""}${pl(essais, "essai")}`, dernier > premier ? dureeCombat(dernier - premier) : null].filter(Boolean).join(" · "))),
-        h("span", { class: "pr-soiree-boss" }, [...parBoss.values()].map((x) => h("span", { class: `pr-mini${x.kill ? " tue" : ""}`, title: `${x.b.nom} : ${x.kill ? "tué" : pl(x.essais, "essai")}` }, iconeBoss(x.b)))),
+          h("span", { class: "pr-soiree-sous" }, [raid ? raid.nom : null, `${kills ? `${pl(kills, "kill")} · ` : ""}${pl(essais, "pull")}`, dernier > premier ? dureeCombat(dernier - premier) : null].filter(Boolean).join(" · "))),
+        h("span", { class: "pr-soiree-boss" }, [...parBoss.values()].map((x) => h("span", { class: `pr-mini${x.kill ? " tue" : ""}`, title: `${x.b.nom} : ${x.kill ? "down" : pl(x.essais, "pull")}` }, iconeBoss(x.b)))),
         h("span", { class: "pr-fleche", "aria-hidden": "true" }, "↗"));
     })));
   }
@@ -2006,7 +2006,7 @@
     const temps = B ? B.versions.reduce((s, v) => s + v.temps, 0) : 0;
     const fait = (t, v) => h("div", { class: "gd-fait" }, h("dt", {}, t), h("dd", {}, v));
     vue.append(fil(h("span", {}, titre)), enteteRubrique("progression", !PR ? "La progression n'a pas pu être lue." : null,
-      B ? h("div", { class: "pr-entete-droite" }, h("dl", { class: "gd-faits" }, fait("Boss tués", String(tues)), fait("Essais", String(essais)), fait("Temps de combat", dureeCombat(temps))),
+      B ? h("div", { class: "pr-entete-droite" }, h("dl", { class: "gd-faits" }, fait("Boss down", String(tues)), fait("Pulls", String(essais)), fait("Temps de combat", dureeCombat(temps))),
         lienGuildeWcl() ? externe(lienGuildeWcl(), "btn ghost pr-wcl", "Warcraft Logs ↗") : null) : null));
     if (!B) return;
     vue.append(h("div", { class: "stack" }, B.focus ? blocFocus(B.focus) : null, B.versions.map(carteRaid), blocSoirees()));
@@ -2043,7 +2043,7 @@
     progression: {
       titre: "Progression", href: "#/progression",
       routes: { progression: (p) => pageProgression(p) },
-      compte: () => { const B = bilanProgression(); const n = B ? B.versions.reduce((s, v) => s + v.tues, 0) : 0; return n ? pl(n, "boss tué", "boss tués") : null; },
+      compte: () => { const B = bilanProgression(); const n = B ? B.versions.reduce((s, v) => s + v.tues, 0) : 0; return n ? `${n} boss down` : null; },
     },
     addons: {
       titre: "Addons", href: "#/addons",
