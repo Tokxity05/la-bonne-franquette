@@ -1768,6 +1768,8 @@
   // français des raids et des boss, leur ordre et leur taille viennent de site.json > progression. Images des boss : celles de Warcraft Logs.
   const IMG_WCL = "https://assets.rpglogs.com/img/warcraft/bosses/";
   const DIFFICULTES = { 3: "Normal", 4: "Héroïque", 5: "Mythique" };
+  // 17/12 (Melvin : « limiter la liste aux 4 derniers logs », comme les dernières nouveautés des métiers) : jamais une liste sans fin
+  const LOGS_MAX = 4;
   const fJourCourt = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric", month: "short" });
   const fSemaine = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, weekday: "short" });
   const fMois = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, month: "short" });
@@ -1867,7 +1869,8 @@
     svg.setAttribute("class", `pr-barres${grand ? " grand" : ""}`);
     svg.setAttribute("preserveAspectRatio", "none");
     if (grand) svg.style.setProperty("--n", String(n));
-    else { svg.setAttribute("width", String(larg)); svg.setAttribute("height", String(haut)); }
+    // beaucoup de pulls : les barres s'affinent, aucune ne sort du cadre (les dernières sont les plus utiles)
+    else { svg.setAttribute("height", String(haut)); svg.style.width = `${larg}px`; svg.style.maxWidth = "100%"; }
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${pl(n, "pull")}`);
     if (grand) for (const y of [0, haut / 2]) {
@@ -1969,7 +1972,7 @@
     const parRencontre = new Map();
     for (const r of CFG.progression.raids) for (const b of r.boss) for (const id of b.ids) parRencontre.set(id, b);
     const L = (Array.isArray(PR.rapports) ? PR.rapports : []).filter((r) => r && (r.combats || []).some((c) => parRencontre.has(nombre(c[1]))))
-      .sort((a, b) => (b.debut || 0) - (a.debut || 0)).slice(0, 6);
+      .sort((a, b) => (b.debut || 0) - (a.debut || 0)).slice(0, LOGS_MAX);
     if (!L.length) return null;
     return cadre("Derniers logs", h("div", { class: "pr-soirees" }, L.map((r) => {
       const d = new Date(r.debut);
