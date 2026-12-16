@@ -5,6 +5,8 @@ name: Membres de la guilde
 # déconnexion du perso : une relecture par demi-heure (16/12 ; toutes les 2 h avant, un guerrier restait montré dans la tenue d'avant). GitHub
 # saute la plupart de ses passages programmés : le relais Cloudflare (service/worker.js, Cron Trigger) le lance chaque heure par workflow_dispatch,
 # et chaque lancement fait deux passages à 30 min d'écart ; le cron d'ici reste en secours.
+# La rubrique Progression (16/12) suit le même rythme : .github/scripts/progression.py lit sur Warcraft Logs (API v2, secrets WCL_ID et WCL_SECRET)
+# les journaux de combat que la guilde y envoie et écrit data/progression.json ; sans secrets ou API injoignable, un avertissement et rien ne change.
 on:
   schedule:
     - cron: "37 * * * *"
@@ -12,6 +14,7 @@ on:
   push:
     paths:
       - ".github/scripts/membres.py"
+      - ".github/scripts/progression.py"
       - ".github/workflows/membres.yml"
 
 permissions:
@@ -29,14 +32,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Relire l'armurerie et publier, deux passages à 30 min d'écart
+      - name: Relire l'armurerie et Warcraft Logs, puis publier, deux passages à 30 min d'écart
+        env:
+          WCL_ID: ${{ secrets.WCL_ID }}
+          WCL_SECRET: ${{ secrets.WCL_SECRET }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           publier() {
-            git add -A data/  # membres.json, equipement.json et fiches/ (les fiches des membres partis s'en vont aussi)
+            git add -A data/  # membres.json, equipement.json, progression.json et fiches/ (les fiches des membres partis s'en vont aussi)
             if git diff --cached --quiet; then echo "Rien de changé."; return 0; fi
-            git commit -m "Membres : mise à jour depuis l'armurerie"
+            git commit -m "Membres et progression : mise à jour"
             # le site a pu changer pendant la relecture (une publication, un autre passage) : on se remet à niveau ; en cas de conflit, nos fichiers
             # l'emportent (ils sont réécrits en entier à chaque passage) ; trois échecs : on laisse tomber sans erreur, le passage suivant refera tout
             for essai in 1 2 3; do
@@ -47,11 +53,13 @@ jobs:
             echo "::warning::Envoi impossible après trois essais : le prochain passage réessaiera."
           }
           debut=$(date +%s)
+          python .github/scripts/progression.py || echo "::warning::Progression non relue ce passage."
           python .github/scripts/membres.py
           publier
           # le second passage, 30 min après le début du premier, sur la dernière version du site
           attente=$(( debut + 1800 - $(date +%s) ))
           if [ "$attente" -gt 0 ]; then sleep "$attente"; fi
           git pull --rebase -X theirs origin main || { git rebase --abort 2>/dev/null || true; echo "::warning::Remise à niveau impossible : le second passage part de la version d'avant."; }
+          python .github/scripts/progression.py || echo "::warning::Progression non relue ce passage."
           python .github/scripts/membres.py
           publier
