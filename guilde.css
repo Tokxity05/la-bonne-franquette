@@ -1374,23 +1374,22 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-entete-droite { display: grid; justify-items: end; gap: 10px; margin-left: auto; }
 .gd-fait.or dd { color: var(--or-pale); }
 
-/* --- Le boss du moment : son portrait, ses chiffres, ses essais en barres */
-.pr-focus { display: grid; grid-template-columns: 250px minmax(0, 1fr); padding: 0; overflow: hidden; }
-.pr-focus-portrait { position: relative; min-height: 330px; background: radial-gradient(120% 80% at 50% 0%, rgba(79, 217, 207, .12), transparent 70%), var(--nuit-850); }
-.pr-focus-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
-.pr-focus-portrait::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 58%, rgba(12, 19, 37, .96)), linear-gradient(180deg, transparent 72%, rgba(12, 19, 37, .7)); }
-.pr-focus-corps { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 26px 28px 22px 10px; }
-.pr-sur { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--or); }
-.pr-direct { width: 8px; height: 8px; border-radius: 50%; background: var(--turquoise); box-shadow: 0 0 0 0 rgba(79, 217, 207, .6); animation: pr-pouls 2.4s ease-out infinite; }
-@keyframes pr-pouls { 0% { box-shadow: 0 0 0 0 rgba(79, 217, 207, .55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(79, 217, 207, 0); } }
-.pr-focus-nom { margin: -6px 0 0; font-size: 2.7rem; line-height: 1.05; font-weight: 700; color: var(--ivoire); text-shadow: 0 2px 22px rgba(0, 0, 0, .6); }
-.pr-faits .gd-fait { min-width: 118px; }
-.pr-graphe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; justify-self: start; width: fit-content; min-width: min(100%, 360px); max-width: 100%; margin-top: 4px; padding: 14px 16px 10px; background: rgba(4, 8, 18, .38); border: 1px solid var(--ligne); border-radius: var(--r); }
-.pr-graphe-axe { display: flex; flex-direction: column; justify-content: space-between; height: 120px; font-size: .64rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texte-3); text-align: right; }
+/* --- Le boss en prog de chaque raid (pastille qui pulse) et le détail d'un boss, ouvert sous sa ligne */
+.pr-prog { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 1px 9px 1px 7px; vertical-align: 2px; font-size: .62rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--turquoise-vif); background: var(--turquoise-voile); border: 1px solid rgba(79, 217, 207, .35); border-radius: 999px; }
+.pr-direct { width: 7px; height: 7px; border-radius: 50%; background: var(--turquoise); box-shadow: 0 0 0 0 rgba(79, 217, 207, .6); animation: pr-pouls 2.4s ease-out infinite; }
+@keyframes pr-pouls { 0% { box-shadow: 0 0 0 0 rgba(79, 217, 207, .55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(79, 217, 207, 0); } }
+.pr-detail { display: grid; gap: 10px; margin: 2px 0 8px; padding: 12px 14px 12px 64px; background: rgba(4, 8, 18, .32);
+  border: 1px solid var(--ligne); border-radius: 12px; }
+.pr-detail[hidden] { display: none; }
+.pr-faits { gap: 6px; }
+.pr-faits .gd-fait { flex: 0 1 150px; min-width: 0; padding: 7px 12px; }
+.pr-graphe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; min-width: 0; padding: 12px 14px 8px; background: rgba(4, 8, 18, .38); border: 1px solid var(--ligne); border-radius: var(--r); }
+.pr-graphe-axe { display: flex; flex-direction: column; justify-content: space-between; height: 96px; font-size: .64rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texte-3); text-align: right; }
 .pr-graphe-axe span:first-child { color: var(--or); }
 .pr-graphe-zone { min-width: 0; }
 .pr-barres.grand, .pr-graphe-jours { width: calc(var(--n) * 34px); max-width: 100%; }
-.pr-barres.grand { display: block; height: 120px; overflow: visible; }
+.pr-barres.grand { display: block; height: 96px; overflow: visible; }
 .pr-barres .guide { stroke: rgba(150, 180, 235, .14); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
 .pr-barres rect { fill: rgba(150, 180, 235, .3); transition: fill .2s; }
 .pr-barres rect.meilleur { fill: var(--turquoise); }
@@ -1451,8 +1450,10 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-table { display: grid; }
 .pr-rangee { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 180px) 64px 200px; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 12px;
   transition: background-color .2s; }
-.pr-rangee + .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
-.pr-rangee:not(.pr-entetes):hover { background: var(--survol); }
+.pr-table > * + .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
+.pr-rangee.ouvrable { cursor: pointer; }
+.pr-rangee.ouvrable:hover, .pr-rangee.ouvert { background: var(--survol); }
+.pr-rangee.ouvrable:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: -2px; }
 .pr-entetes { padding-top: 0; padding-bottom: 6px; font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); }
 .pr-rangee-ic { line-height: 0; }
 .pr-ic { display: block; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
@@ -1499,16 +1500,10 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-soiree:hover .pr-fleche { color: var(--turquoise-vif); transform: translate(2px, -2px); }
 
 @media (max-width: 900px) {
-  .pr-focus { grid-template-columns: minmax(0, 1fr); }
-  .pr-focus-portrait { min-height: 210px; }
-  .pr-focus-portrait img { object-position: 50% 18%; }
-  .pr-focus-portrait::after { background: linear-gradient(180deg, transparent 45%, rgba(12, 19, 37, .96)); }
-  .pr-focus-corps { padding: 0 18px 18px; margin-top: -48px; position: relative; }
-  .pr-focus-nom { font-size: 2.1rem; }
+  .pr-detail { padding-left: 14px; }
+  .pr-faits .gd-fait { flex: 1 1 calc(50% - 4px); }
   .pr-rangee { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; }
   .pr-rangee .pr-col-barres, .pr-rangee .pr-col-temps, .pr-entetes { display: none; }
-  .pr-rangee + .pr-rangee { box-shadow: none; }
-  .pr-entetes + .pr-rangee ~ .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
   .pr-mur { height: 160px; overflow-x: auto; scrollbar-width: none; }
   .pr-tranche { flex: 0 0 58px; }
   .pr-tranche-etat { font-size: .72rem; }
@@ -1528,7 +1523,6 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
   .pr-pct { min-width: 0; }
   .pr-soiree { grid-template-columns: 46px minmax(0, 1fr) 14px; gap: 10px; }
   .pr-soiree-boss { grid-column: 2 / 3; grid-row: 2; justify-content: flex-start; }
-  .pr-faits .gd-fait { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pr-direct, .pr-rangee.eclaire { animation: none; }
