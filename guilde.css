@@ -1001,12 +1001,13 @@ a.lv-titre-nom:hover { color: var(--turquoise-vif); text-decoration: none; }
   .gd-panneau-lien { white-space: normal; line-height: 1.2; }
   .gd-vue { padding: 22px 16px 56px; }
   @media (max-width: 480px) { .gd-panneau { grid-template-columns: 1fr; } }
-  /* Les quatre entrées du menu sur une seule ligne à 375 px */
+  /* Les rubriques du menu sur une seule ligne à 375 px (16/12 : quatre avec Progression ; Accueil s'efface, le blason LBF y mène) */
   @media (max-width: 420px) {
-    .gd-nav { gap: 2px; }
-    .gd-lien { padding: 0 9px; font-size: .84rem; }
+    .gd-nav { gap: 0; }
+    .gd-lien-accueil { display: none; }
+    .gd-lien { padding: 0 8px; font-size: .82rem; }
     .gd-deroule > .gd-lien { padding-right: 0; }
-    .gd-ouvrir { padding-right: 2px; }
+    .gd-ouvrir { width: 24px; padding-right: 2px; }
   }
   .frame { padding: 20px 16px 18px; border-radius: 18px; }
   .frame-title { font-size: 1.35rem; }
@@ -1365,3 +1366,171 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
   .ar-collec-cherche { margin-left: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .ar-tuile { transition: none; } .ar-tuile:hover { transform: none; } }
+
+/* ==========================================================================
+   Progression en raid (#/progression, data/progression.json d'après Warcraft Logs ; préfixe pr-) :
+   le boss du moment, une carte par raid (compteur, fresque des boss, tableau), les dernières soirées
+   ========================================================================== */
+.pr-entete-droite { display: grid; justify-items: end; gap: 10px; margin-left: auto; }
+.gd-fait.or dd { color: var(--or-pale); }
+
+/* --- Le boss du moment : son portrait, ses chiffres, ses essais en barres */
+.pr-focus { display: grid; grid-template-columns: 250px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.pr-focus-portrait { position: relative; min-height: 330px; background: radial-gradient(120% 80% at 50% 0%, rgba(79, 217, 207, .12), transparent 70%), var(--nuit-850); }
+.pr-focus-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
+.pr-focus-portrait::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 58%, rgba(12, 19, 37, .96)), linear-gradient(180deg, transparent 72%, rgba(12, 19, 37, .7)); }
+.pr-focus-corps { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 26px 28px 22px 10px; }
+.pr-sur { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--or); }
+.pr-direct { width: 8px; height: 8px; border-radius: 50%; background: var(--turquoise); box-shadow: 0 0 0 0 rgba(79, 217, 207, .6); animation: pr-pouls 2.4s ease-out infinite; }
+@keyframes pr-pouls { 0% { box-shadow: 0 0 0 0 rgba(79, 217, 207, .55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(79, 217, 207, 0); } }
+.pr-focus-nom { margin: -6px 0 0; font-size: 2.7rem; line-height: 1.05; font-weight: 700; color: var(--ivoire); text-shadow: 0 2px 22px rgba(0, 0, 0, .6); }
+.pr-faits .gd-fait { min-width: 118px; }
+.pr-graphe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; justify-self: start; width: fit-content; min-width: min(100%, 360px); max-width: 100%; margin-top: 4px; padding: 14px 16px 10px; background: rgba(4, 8, 18, .38); border: 1px solid var(--ligne); border-radius: var(--r); }
+.pr-graphe-axe { display: flex; flex-direction: column; justify-content: space-between; height: 120px; font-size: .64rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texte-3); text-align: right; }
+.pr-graphe-axe span:first-child { color: var(--or); }
+.pr-graphe-zone { min-width: 0; }
+.pr-barres.grand, .pr-graphe-jours { width: calc(var(--n) * 34px); max-width: 100%; }
+.pr-barres.grand { display: block; height: 120px; overflow: visible; }
+.pr-barres .guide { stroke: rgba(150, 180, 235, .14); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.pr-barres rect { fill: rgba(150, 180, 235, .3); transition: fill .2s; }
+.pr-barres rect.meilleur { fill: var(--turquoise); }
+.pr-barres rect.kill { fill: var(--or); }
+.pr-barres rect:hover { fill: var(--turquoise-vif); }
+.pr-barres.grand rect { fill: rgba(150, 180, 235, .26); }
+.pr-barres.grand rect.meilleur { fill: var(--turquoise); filter: drop-shadow(0 0 6px rgba(79, 217, 207, .55)); }
+.pr-barres.grand rect.kill { fill: var(--or); filter: drop-shadow(0 0 6px rgba(233, 199, 126, .55)); }
+.pr-graphe-jours { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-top: 6px; font-size: .68rem; color: var(--texte-3); white-space: nowrap; }
+.pr-graphe-jours span { padding-left: 2px; border-left: 1px solid var(--ligne-forte); }
+
+/* --- Un raid : son nom, sa taille, le compteur des boss tués */
+.pr-raid { padding: 22px 24px 18px; }
+.pr-raid-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 18px; }
+.pr-raid-id { min-width: 0; }
+.pr-raid-id h2 { margin: 0; font-size: 2.1rem; line-height: 1.1; font-weight: 700; color: var(--ivoire); }
+.pr-raid-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: .86rem; color: var(--texte-2); }
+.pr-badge { padding: 2px 10px; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--turquoise-vif);
+  background: var(--turquoise-voile); border: 1px solid rgba(79, 217, 207, .35); border-radius: 999px; }
+.pr-rang { color: var(--texte-3); }
+.pr-rang b { font-weight: 600; color: var(--or-pale); font-variant-numeric: tabular-nums; }
+.pr-score { display: grid; justify-items: end; gap: 8px; }
+.pr-score-n { font-family: var(--font-title); line-height: .9; font-variant-numeric: lining-nums; }
+.pr-score-n b { font-size: 3.4rem; font-weight: 700; color: var(--or-pale); text-shadow: 0 0 26px rgba(233, 199, 126, .35); }
+.pr-score-n span { font-size: 1.7rem; font-weight: 600; color: var(--texte-3); }
+.pr-segments { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; width: min(260px, 42vw); }
+.pr-segments span { height: 6px; border-radius: 2px; background: rgba(150, 180, 235, .12); }
+.pr-segments .tue { background: linear-gradient(90deg, var(--or), var(--or-pale)); box-shadow: 0 0 8px rgba(233, 199, 126, .45); }
+.pr-segments .encours { background: rgba(79, 217, 207, .55); }
+
+/* --- La fresque : un portrait par boss, en couleur une fois tué, éteint tant qu'il n'est pas essayé */
+.pr-mur { display: flex; gap: 3px; height: 200px; margin-bottom: 18px; overflow: hidden; border-radius: var(--r); background: var(--nuit-950); box-shadow: 0 0 0 1px var(--ligne), 0 18px 34px -24px rgba(0, 0, 0, .9); }
+.pr-tranche { position: relative; flex: 1 1 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; cursor: pointer; background: var(--nuit-850); border: 0; border-radius: 0;
+  transition: flex-grow .55s var(--doux); }
+.pr-tranche img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transition: transform .6s var(--doux), filter .5s var(--doux); }
+.pr-tranche.rien img { filter: grayscale(1) brightness(.34) contrast(.9); }
+.pr-tranche.encours img { filter: saturate(.7) brightness(.7); }
+.pr-tranche::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+.pr-tranche.tue::after { background: linear-gradient(90deg, var(--or), var(--or-pale)); box-shadow: 0 0 14px var(--or); }
+.pr-tranche.encours::after { background: var(--turquoise); box-shadow: 0 0 14px var(--turquoise); }
+.pr-tranche-bas { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 34px 6px 10px;
+  background: linear-gradient(180deg, transparent, rgba(4, 7, 14, .92)); }
+.pr-tranche-nom { max-width: 150px; font-size: .74rem; font-weight: 600; line-height: 1.2; color: var(--texte); text-align: center; opacity: 0; transform: translateY(4px);
+  transition: opacity .3s, transform .3s var(--doux); }
+.pr-tranche-etat { font-size: .8rem; font-weight: 700; line-height: 1.2; color: var(--or-pale); font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.pr-tranche.encours .pr-tranche-etat { color: var(--turquoise-vif); }
+.pr-tranche:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .pr-mur:hover .pr-tranche { flex-grow: .8; }
+  .pr-mur .pr-tranche:hover { flex-grow: 2.8; }
+  .pr-tranche:hover img { transform: scale(1.04); }
+  .pr-tranche.rien:hover img { filter: grayscale(.5) brightness(.62); }
+  .pr-tranche.encours:hover img { filter: none; }
+  .pr-tranche:hover .pr-tranche-nom { opacity: 1; transform: none; }
+}
+
+/* --- Le tableau des boss */
+.pr-table { display: grid; }
+.pr-rangee { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 180px) 64px 200px; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 12px;
+  transition: background-color .2s; }
+.pr-rangee + .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
+.pr-rangee:not(.pr-entetes):hover { background: var(--survol); }
+.pr-entetes { padding-top: 0; padding-bottom: 6px; font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); }
+.pr-rangee-ic { line-height: 0; }
+.pr-ic { display: block; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+.pr-rangee.tue .pr-ic { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(233, 199, 126, .7), 0 0 14px -2px rgba(233, 199, 126, .45); }
+.pr-rangee.encours .pr-ic { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(79, 217, 207, .65); }
+.pr-rangee.rien .pr-ic { filter: grayscale(1) brightness(.55); }
+.pr-rangee-id { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.pr-rangee-nom { font-weight: 600; overflow-wrap: anywhere; }
+.pr-rangee.rien .pr-rangee-nom { color: var(--texte-3); font-weight: 500; }
+.pr-rangee-sous { font-size: .78rem; color: var(--texte-3); }
+.pr-col-barres { display: flex; align-items: flex-end; min-width: 0; overflow: hidden; }
+.pr-col-barres .pr-barres { max-width: 100%; }
+.pr-col-temps { font-size: .86rem; color: var(--texte-2); text-align: right; font-variant-numeric: tabular-nums; }
+.pr-col-etat { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: .86rem; }
+.pr-tue { padding: 1px 9px; font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #2a1d05;
+  background: linear-gradient(180deg, var(--or-pale), var(--or)); border-radius: 999px; box-shadow: 0 0 12px -3px rgba(233, 199, 126, .6); }
+.pr-date { color: var(--texte-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pr-jauge { width: 104px; height: 8px; overflow: hidden; background: rgba(150, 180, 235, .1); border-radius: 999px; }
+.pr-jauge > span { display: block; height: 100%; background: linear-gradient(90deg, var(--turquoise-sombre), var(--turquoise)); border-radius: inherit; }
+.pr-pct { min-width: 58px; font-weight: 600; color: var(--turquoise-vif); text-align: right; font-variant-numeric: tabular-nums; }
+.pr-rien { color: var(--texte-3); }
+.pr-entetes .pr-col-etat, .pr-entetes .pr-col-temps { font-size: inherit; color: inherit; }
+.pr-rangee.eclaire { animation: pr-eclaire 1.8s var(--doux); }
+@keyframes pr-eclaire { 0%, 35% { background: rgba(79, 217, 207, .14); } 100% { background: transparent; } }
+.pr-raid-pied { margin: 12px 4px 0; font-size: .84rem; text-align: right; }
+.pr-lien { color: var(--texte-2); }
+.pr-lien:hover { color: var(--turquoise-vif); }
+
+/* --- Les dernières soirées : un calendrier, le rapport, les boss du soir */
+.pr-soirees { display: grid; gap: 2px; }
+.pr-soiree { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 16px; align-items: center; gap: 14px; padding: 8px 10px; color: var(--texte); border-radius: 12px;
+  transition: background-color .2s; }
+.pr-soiree:hover { background: var(--survol); text-decoration: none; }
+.pr-cal { display: grid; justify-items: center; padding: 5px 0 6px; line-height: 1.05; background: rgba(150, 180, 235, .045); border: 1px solid var(--ligne); border-radius: 10px; }
+.pr-cal span { font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--texte-3); }
+.pr-cal b { font-family: var(--font-title); font-size: 1.45rem; font-weight: 700; color: var(--ivoire); }
+.pr-soiree-id { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.pr-soiree-titre { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pr-soiree-sous { font-size: .78rem; color: var(--texte-3); }
+.pr-soiree-boss { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.pr-mini .pr-ic { width: 30px; height: 30px; border-radius: 7px; filter: grayscale(.85) brightness(.6); }
+.pr-mini.tue .pr-ic { filter: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(233, 199, 126, .75); }
+.pr-fleche { color: var(--texte-3); transition: color .2s, transform .2s var(--doux); }
+.pr-soiree:hover .pr-fleche { color: var(--turquoise-vif); transform: translate(2px, -2px); }
+
+@media (max-width: 900px) {
+  .pr-focus { grid-template-columns: minmax(0, 1fr); }
+  .pr-focus-portrait { min-height: 210px; }
+  .pr-focus-portrait img { object-position: 50% 18%; }
+  .pr-focus-portrait::after { background: linear-gradient(180deg, transparent 45%, rgba(12, 19, 37, .96)); }
+  .pr-focus-corps { padding: 0 18px 18px; margin-top: -48px; position: relative; }
+  .pr-focus-nom { font-size: 2.1rem; }
+  .pr-rangee { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; }
+  .pr-rangee .pr-col-barres, .pr-rangee .pr-col-temps, .pr-entetes { display: none; }
+  .pr-rangee + .pr-rangee { box-shadow: none; }
+  .pr-entetes + .pr-rangee ~ .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
+  .pr-mur { height: 160px; overflow-x: auto; scrollbar-width: none; }
+  .pr-tranche { flex: 0 0 58px; }
+  .pr-tranche-etat { font-size: .72rem; }
+}
+@media (max-width: 640px) {
+  .pr-entete-droite { justify-items: start; margin-left: 0; }
+  .pr-raid { padding: 18px 14px 14px; }
+  .pr-raid-id h2 { font-size: 1.7rem; }
+  .pr-raid-tete { margin-bottom: 14px; }
+  .pr-score { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: stretch; gap: 14px; width: 100%; }
+  .pr-score-n b { font-size: 2.8rem; }
+  .pr-segments { width: 100%; }
+  .pr-rangee { gap: 10px; padding: 8px 4px; }
+  .pr-jauge { display: none; }
+  .pr-col-etat { flex-direction: column; align-items: flex-end; gap: 3px; }
+  .pr-date { font-size: .74rem; }
+  .pr-pct { min-width: 0; }
+  .pr-soiree { grid-template-columns: 46px minmax(0, 1fr) 14px; gap: 10px; }
+  .pr-soiree-boss { grid-column: 2 / 3; grid-row: 2; justify-content: flex-start; }
+  .pr-faits .gd-fait { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-direct, .pr-rangee.eclaire { animation: none; }
+  .pr-tranche, .pr-tranche img, .pr-tranche-nom { transition: none; }
+}
