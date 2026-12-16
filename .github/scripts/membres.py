@@ -1,9 +1,11 @@
 """Les membres de La Bonne Franquette d'après l'armurerie officielle de Blizzard (publique), pour la rubrique Membres du site.
-Lancé par GitHub Actions (.github/workflows/membres.yml) toutes les heures : écrit data/membres.json seulement si la liste a changé, puis la fiche
-de chacun (14/12, Melvin : « la même chose que l'armurerie officielle », « une mise à jour toutes les 2 heures ») : data/equipement.json (pièces
+Lancé par GitHub Actions (.github/workflows/membres.yml) deux fois par heure : écrit data/membres.json seulement si la liste a changé, puis la fiche
+de chacun (14/12, Melvin : « la même chose que l'armurerie officielle ») : data/equipement.json (pièces
 portées, niveau d'objet, spé, heure de lecture) et data/fiches/<clé>.json (titre, rendu, talents, caractéristiques, métiers, collections, JcJ,
-réputation). Chaque membre se relit toutes les 2 h (sa page de personnage) ; ses autres onglets (mascottes, montures, JcJ, réputation) seulement
-quand l'armurerie a changé depuis la dernière lecture (son heure de mise à jour). Blizzard ne met l'armurerie à jour qu'après la déconnexion du perso.
+réputation). Chaque membre se relit à chaque passage (sa page de personnage, 16/12) ; ses autres onglets (mascottes, montures, JcJ, réputation)
+seulement quand l'armurerie a changé depuis la dernière lecture (son heure de mise à jour). Blizzard ne met l'armurerie à jour qu'après la déconnexion
+du perso : relue toutes les 2 h, une armurerie changée juste après un passage restait jusqu'à 2 h en retard sur le site (16/12, Melvin : un guerrier
+montré en vert alors que l'armurerie le montrait en bleu, « s'il y a une différence entre les stuffs, c'est pas bon »).
 Le niveau d'objet que l'armurerie ne donne plus (25/11) se calcule d'après data/niveaux-objets.json.
 Python standard, aucune dépendance. Les noms des rangs viennent d'ailleurs (data/rangs.json, lus en jeu par l'addon de Tokxity)."""
 import hashlib
@@ -25,10 +27,11 @@ UA = "LBF-site-de-guilde/1.0 (+https://tokxity05.github.io/la-bonne-franquette/)
 SORTIE = Path(__file__).resolve().parents[2] / "data" / "membres.json"
 EQUIPEMENT = SORTIE.parent / "equipement.json"
 FICHES = SORTIE.parent / "fiches"
-MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 100)  # pages de personnage lues par passage (toute la guilde : une page par membre toutes les 2 h)
+MAX_FICHES = int(os.environ.get("LBF_MAX_FICHES") or 150)  # pages de personnage lues par passage (toute la guilde, à chaque passage)
 MAX_ONGLETS = int(os.environ.get("LBF_MAX_ONGLETS") or 100)  # membres dont on relit aussi les quatre autres onglets (ceux dont l'armurerie a changé)
-# Une fiche se relit toutes les 2 h ; le passage est horaire (et lancé à une minute qui varie) : 1 h 45 laisse la marge
-RELIRE = 2 * 3600 - 15 * 60
+# Une fiche se relit à chaque passage (toutes les 30 min) ; 20 min évitent seulement de tout relire quand deux passages se suivent (le relais
+# et le cron de secours de GitHub)
+RELIRE = 20 * 60
 # la façon de lire une fiche : une entrée d'une version plus ancienne se relit au passage suivant (2 : le cadre du perso sur son rendu, et les rendus
 # dont l'adresse n'a que deux nombres, 14/12 ; 3 : les huit caractéristiques de l'armurerie, 14/12)
 VERSION = 3
@@ -305,7 +308,7 @@ def relire(adresse, ancienne, avec_onglets):
 
 
 def maj_equipement(membres):
-    """Relit la fiche de ceux qui en ont besoin (nouveaux, niveau d'objet ou niveau changé, sans fiche, lus il y a plus de 2 h), 40 au plus ;
+    """Relit la fiche de ceux qui en ont besoin (nouveaux, niveau d'objet ou niveau changé, sans fiche, lus il y a plus de 20 min : tous, à chaque passage), MAX_FICHES au plus ;
     écrit data/equipement.json et data/fiches/ si quelque chose change. Un membre dont l'armurerie ne donne pas le niveau d'objet prend celui de
     son équipement (calculé), avant et après la relecture."""
     ancien = json.loads(EQUIPEMENT.read_text(encoding="utf-8")) if EQUIPEMENT.exists() else {}
