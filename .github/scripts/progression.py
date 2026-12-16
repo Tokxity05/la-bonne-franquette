@@ -22,11 +22,14 @@ RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "data" / "progression.json"
 SITE = RACINE / "site.json"
 UA = "LBF-site-de-guilde/1.0 (+https://tokxity05.github.io/la-bonne-franquette/)"
-GUILDE_DEFAUT = {"id": 833358, "nom": "La Bonne Franquette", "site": "https://fr.forever.warcraftlogs.com"}
-# Le jeton (OAuth, client credentials) puis l'adresse de l'API : la documentation de Warcraft Logs Forever donne celle de Classic ; la première
-# qui connaît la guilde sous son nom est gardée
-JETONS = ["https://forever.warcraftlogs.com/oauth/token", "https://www.warcraftlogs.com/oauth/token"]
-APIS = ["https://forever.warcraftlogs.com/api/v2/client", "https://classic.warcraftlogs.com/api/v2/client", "https://www.warcraftlogs.com/api/v2/client"]
+GUILDE_DEFAUT = {"id": 833358, "nom": "La Bonne Franquette", "royaume": "normal", "region": "EU", "site": "https://fr.forever.warcraftlogs.com"}
+# Le jeton (OAuth, client credentials) et l'adresse de l'API, par paires : la documentation de Warcraft Logs Forever donne le jeton sur son site
+# (forever…/oauth/token) et l'API sur celui de Classic (classic…/api/v2/client ; forever…/api/v2/client répond 404, relevé le 17/12) ; la
+# première paire qui connaît la guilde sous son nom est gardée, chaque essai est écrit dans le journal du passage
+PAIRES = [("https://forever.warcraftlogs.com/oauth/token", "https://classic.warcraftlogs.com/api/v2/client"),
+          ("https://classic.warcraftlogs.com/oauth/token", "https://classic.warcraftlogs.com/api/v2/client"),
+          ("https://www.warcraftlogs.com/oauth/token", "https://classic.warcraftlogs.com/api/v2/client"),
+          ("https://www.warcraftlogs.com/oauth/token", "https://www.warcraftlogs.com/api/v2/client")]
 PAGES_MAX = 10      # 100 rapports par page
 LOT = 8             # rapports lus par requête (alias GraphQL)
 CODE = re.compile(r"^[A-Za-z0-9]{8,32}$")
@@ -50,17 +53,12 @@ def poster(url, corps, entetes):
         raise Refus(f"{type(e).__name__} sur {url}") from None
 
 
-def jeton(ident, secret):
+def jeton(url, ident, secret):
     auth = base64.b64encode(f"{ident}:{secret}".encode("utf-8")).decode("ascii")
-    derniere = None
-    for url in JETONS:
-        try:
-            d = poster(url, b"grant_type=client_credentials", {"Authorization": f"Basic {auth}", "Content-Type": "application/x-www-form-urlencoded"})
-            if d.get("access_token"):
-                return d["access_token"]
-        except Refus as e:
-            derniere = e
-    raise Refus(f"jeton refusé ({derniere})")
+    d = poster(url, b"grant_type=client_credentials", {"Authorization": f"Basic {auth}", "Content-Type": "application/x-www-form-urlencoded"})
+    if not d.get("access_token"):
+        raise Refus(f"pas de jeton dans la réponse de {url}")
+    return d["access_token"]
 
 
 def requete(api, jt, q, variables=None):
@@ -72,18 +70,37 @@ def requete(api, jt, q, variables=None):
     return d.get("data") or {}
 
 
-def trouver_api(jt, gid, nom):
-    for api in APIS:
+CHAMPS_GUILDE = "id name server { name slug region { compactName } }"
+
+
+def trouver_api(ident, secret, cfg):
+    """La première paire jeton + API qui connaît la guilde : par son numéro, sinon par son nom, son royaume et sa région."""
+    jetons = {}
+    for url_jeton, api in PAIRES:
+        if url_jeton not in jetons:
+            try:
+                jetons[url_jeton] = jeton(url_jeton, ident, secret)
+                print(f"  jeton : {url_jeton} (accordé)")
+            except Refus as e:
+                jetons[url_jeton] = None
+                print(f"  jeton : {url_jeton} : {e}")
+        jt = jetons[url_jeton]
+        if not jt:
+            continue
         try:
-            g = (requete(api, jt, "query($g: Int) { guildData { guild(id: $g) { id name server { name region { compactName } } } } }", {"g": gid})
+            g = (requete(api, jt, "query($g: Int) { guildData { guild(id: $g) { " + CHAMPS_GUILDE + " } } }", {"g": cfg["id"]})
                  .get("guildData") or {}).get("guild")
+            if not (g and str(g.get("name", "")).casefold() == cfg["nom"].casefold()):
+                print(f"  {api} : guilde {cfg['id']} = {(g or {}).get('name')!r}, recherche par nom")
+                g = (requete(api, jt, "query($n: String, $s: String, $r: String) { guildData { guild(name: $n, serverSlug: $s, serverRegion: $r) { "
+                             + CHAMPS_GUILDE + " } } }", {"n": cfg["nom"], "s": cfg["royaume"], "r": cfg["region"]}).get("guildData") or {}).get("guild")
         except Refus as e:
             print(f"  {api} : {e}")
             continue
-        if g and str(g.get("name", "")).casefold() == nom.casefold():
-            return api, g
-        print(f"  {api} : la guilde {gid} n'y est pas ({(g or {}).get('name')})")
-    raise Refus("aucune adresse de l'API ne connaît la guilde")
+        if g and str(g.get("name", "")).casefold() == cfg["nom"].casefold():
+            return api, jt, g
+        print(f"  {api} : la guilde n'y est pas ({(g or {}).get('name')!r})")
+    raise Refus("aucune paire jeton + API ne connaît la guilde")
 
 
 def config():
@@ -94,6 +111,7 @@ def config():
         s = {}
     p = (s.get("progression") or {}).get("wcl") or {}
     return {"id": int(p.get("guilde") or GUILDE_DEFAUT["id"]), "nom": (s.get("guilde") or {}).get("nom") or GUILDE_DEFAUT["nom"],
+            "royaume": p.get("royaume") or GUILDE_DEFAUT["royaume"], "region": p.get("region") or GUILDE_DEFAUT["region"],
             "site": p.get("site") or GUILDE_DEFAUT["site"]}
 
 
@@ -165,9 +183,9 @@ def main():
         return 0
     cfg = config()
     try:
-        jt = jeton(ident, secret)
-        api, g = trouver_api(jt, cfg["id"], cfg["nom"])
-        print(f"Warcraft Logs : {api} ({g.get('name')}, {((g.get('server') or {}).get('name'))})")
+        api, jt, g = trouver_api(ident, secret, cfg)
+        cfg["id"] = int(g.get("id") or cfg["id"])
+        print(f"Warcraft Logs : {api} (guilde {cfg['id']}, {g.get('name')}, {((g.get('server') or {}).get('name'))})")
         ancien = lire_ancien()
         garde = {r["code"]: r for r in ancien.get("rapports") or [] if isinstance(r, dict) and r.get("code")}
         liste = liste_rapports(api, jt, cfg["id"])
