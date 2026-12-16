@@ -1,7 +1,7 @@
 {
   "_meta": {
-    "updated": "2026-11-18",
-    "note": "RÉDIGÉ : la vitrine du site de guilde LBF. Une rubrique de plus = une entrée dans rubriques (et sa page dans guilde.js) ; un addon de plus = une entrée dans addons. Les données de chaque rubrique vivent dans data/ (membres.json, guilde.json pour les métiers). service = le relais des codes collés (/lbf code), un Worker Cloudflare dont le code est dans service/worker.js. rangs = le nom des rangs de la guilde (0 = chef de guilde), donnés par Melvin le 18/11 : l'armurerie de Blizzard ne les donne pas. nouveautes.competenceMin = en dessous de cette compétence requise, une recette apprise ne figure pas dans les dernières nouveautés (Melvin, 18/11 : le bas niveau n'intéresse pas), sauf si elle est BiS pour une spé, ou propre à Forever à partir de foreverMin."
+    "updated": "2026-12-16",
+    "note": "RÉDIGÉ : la vitrine du site de guilde LBF. Une rubrique de plus = une entrée dans rubriques (et sa page dans guilde.js) ; un addon de plus = une entrée dans addons. Les données de chaque rubrique vivent dans data/ (membres.json, guilde.json pour les métiers). service = le relais des codes collés (/lbf code), un Worker Cloudflare dont le code est dans service/worker.js. rangs = le nom des rangs de la guilde (0 = chef de guilde), donnés par Melvin le 18/11 : l'armurerie de Blizzard ne les donne pas. nouveautes.competenceMin = en dessous de cette compétence requise, une recette apprise ne figure pas dans les dernières nouveautés (Melvin, 18/11 : le bas niveau n'intéresse pas), sauf si elle est BiS pour une spé, ou propre à Forever à partir de foreverMin. progression (16/12) = la guilde sur Warcraft Logs (wcl) et ses raids : nom français, taille, zone de Warcraft Logs, boss dans l'ordre du raid (numéro de rencontre de Warcraft Logs, égal au DungeonEncounter du client ; autres = d'autres numéros du même boss, image = le numéro dont Warcraft Logs a le portrait) ; toujours = montré même sans essai. data/progression.json est écrit par le robot des Membres."
   },
   "service": "https://lbf-relais.lbf-guilde.workers.dev",
   "guilde": {
@@ -15,8 +15,43 @@
   "rubriques": [
     { "id": "membres", "titre": "Membres", "icone": "achievement_guildperk_everybodysfriend" },
     { "id": "metiers", "titre": "Métiers", "icone": "trade_blacksmithing" },
+    { "id": "progression", "titre": "Progression", "icone": "inv_misc_head_dragon_black" },
     { "id": "addons", "titre": "Addons", "icone": "inv_misc_gear_01" }
   ],
+  "progression": {
+    "wcl": { "site": "https://fr.forever.warcraftlogs.com", "guilde": 833358 },
+    "raids": [
+      { "id": "hyjal", "nom": "Sommet d'Hyjal", "taille": 20, "zone": 3002, "toujours": true, "boss": [
+        { "id": 3337, "nom": "Bandalar" },
+        { "id": 3344, "nom": "Ancien de la putréfaction" },
+        { "id": 3339, "nom": "Bataillon perdu dans le temps" },
+        { "id": 3340, "nom": "Sylvestris Chandelaube" },
+        { "id": 3338, "nom": "Vieux Sombrerôdeur" },
+        { "id": 3345, "nom": "Gharalis l'Abyssal" },
+        { "id": 3346, "nom": "Kathris la Hantée" },
+        { "id": 3341, "nom": "Anara Noroît" },
+        { "id": 3342, "nom": "Ancien Minderel" },
+        { "id": 3343, "nom": "Pisteur Mortebrise" },
+        { "id": 3347, "nom": "Conseil des Épines" },
+        { "id": 3348, "nom": "Nythus le Ligerêve" },
+        { "id": 3349, "nom": "Le roi sauvage" }
+      ] },
+      { "id": "profondeurs", "nom": "Profondeurs des Saisons", "taille": 10, "zone": 3003, "toujours": true, "boss": [
+        { "id": 3491, "nom": "Froidhurle" },
+        { "id": 3486, "nom": "Ancien Griffe-nouée" },
+        { "id": 3489, "nom": "Khalith la Tisseffroi" },
+        { "id": 3483, "nom": "Puits du chagrin" },
+        { "id": 3484, "nom": "Améthrax" },
+        { "id": 3487, "nom": "Del'lynar Chantebois" },
+        { "id": 3485, "nom": "Ravus et Darlissa" },
+        { "id": 3490, "nom": "Sonya Sanctombre" },
+        { "id": 3488, "nom": "Umbrinoth" }
+      ] },
+      { "id": "onyxia", "nom": "Repaire d'Onyxia", "taille": 40, "zone": 3004, "boss": [
+        { "id": 301084, "nom": "Onyxia", "autres": [251084, 1084], "image": 1084 }
+      ] }
+    ]
+  },
   "addons": [
     { "id": "metier-lbf", "nom": "Métiers LBF", "icone": "trade_blacksmithing", "fichier": "MetierLBF.zip", "curseforge": "https://www.curseforge.com/wow/addons/metiers-lbf" }
   ]
