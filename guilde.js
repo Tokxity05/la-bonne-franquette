@@ -493,9 +493,9 @@
     const L = rubriquesConnues();
     if (!L.length) return null;
     return h("nav", { class: "gd-rubriques", "aria-label": "Les rubriques" }, L.map((r) => {
-      const def = RUBRIQUES[r.id], n = def.compte ? def.compte() : null;
+      const def = RUBRIQUES[r.id], bloc = def.tuile ? def.tuile() : null, n = !bloc && def.compte ? def.compte() : null;
       return h("a", { class: "gd-tuile gd-rubrique", href: def.href }, r.icone ? icone(r.icone, "lg") : null, h("span", { class: "gd-tuile-nom" }, r.titre),
-        r.desc ? h("span", { class: "gd-rubrique-desc" }, r.desc) : null, n ? h("span", { class: "gd-rubrique-chiffre" }, n) : null);
+        r.desc ? h("span", { class: "gd-rubrique-desc" }, r.desc) : null, bloc, n ? h("span", { class: "gd-rubrique-chiffre" }, n) : null);
     }));
   }
 
@@ -2019,9 +2019,12 @@
       if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.remove("eclaire"); void el.offsetWidth; el.classList.add("eclaire"); }
     };
     const etat = (x) => (x.kill ? "tue" : x.E.length ? "encours" : "rien");
-    const mur = h("div", { class: "pr-mur", style: { "--n": String(v.total) } }, v.boss.map((x) => h("button", { type: "button", class: `pr-tranche ${etat(x)}`, onclick: versRangee(x),
+    // un raid d'un seul boss (Onyxia) : pas de fresque, sa ligne suffit
+    const mur = v.total < 2 ? null : h("div", { class: "pr-mur", style: { "--n": String(v.total) } }, v.boss.map((x) => h("button", { type: "button", class: `pr-tranche ${etat(x)}`, onclick: versRangee(x),
       title: `${x.b.nom} · ${x.kill ? `down le ${jourFr(fJourMois, new Date(x.kill.debut))}` : x.meilleur ? `meilleur pull ${pourcent(x.meilleur.pct)}` : "pas encore pull"}` },
-      h("img", { src: imageBoss(x.b, "portrait"), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", onerror() { this.remove(); } }),
+      // un portrait que Warcraft Logs n'a pas : son icône, sinon rien
+      h("img", { src: imageBoss(x.b, "portrait"), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer",
+        onerror() { if (this.dataset.repli) this.remove(); else { this.dataset.repli = "1"; this.src = imageBoss(x.b, "icone"); } } }),
       h("span", { class: "pr-tranche-bas" }, h("span", { class: "pr-tranche-nom" }, x.b.nom),
         x.kill ? h("span", { class: "pr-tranche-etat" }, "✓")
           : x.meilleur ? h("span", { class: `pr-tranche-etat wcl-${rarete(x.meilleur.pct)}` }, pourcent(x.meilleur.pct)) : null))));
@@ -2206,7 +2209,17 @@
     progression: {
       titre: "Progression", href: "#/progression",
       routes: { progression: (p) => pageProgression(p) },
-      compte: () => { const B = bilanProgression(); const L = B ? B.versions.filter((v) => v.essaisTotal).map((v) => `${v.tues}/${v.total}`) : []; return L.length ? L.join(" · ") : null; },
+      // 18/12 (Melvin : « 4/13 · 1/9, on sait pas de quel raid on parle ») : une ligne par raid sur la tuile, son nom, sa taille, X/N et la barre
+      tuile: () => {
+        const B = bilanProgression();
+        const L = B ? B.versions.filter((v) => v.essaisTotal || v.raid.toujours) : [];
+        if (!L.length) return null;
+        return h("ul", { class: "gd-prog-tuile" }, L.map((v) => h("li", { class: v.total && v.tues === v.total ? "fini" : v.tues ? null : "vierge" },
+          h("span", { class: "gd-prog-nom" }, v.raid.nom),
+          h("span", { class: "gd-prog-taille", title: `Raid ${v.taille}` }, `R${v.taille}`),
+          h("b", { class: "gd-prog-n", "aria-label": `${v.tues} boss down sur ${v.total}` }, `${v.tues}/${v.total}`),
+          h("span", { class: "gd-prog-barre", "aria-hidden": "true" }, h("span", { style: { width: `${v.total ? Math.round((100 * v.tues) / v.total) : 0}%` } })))));
+      },
     },
     addons: {
       titre: "Addons", href: "#/addons",
