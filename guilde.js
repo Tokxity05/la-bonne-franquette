@@ -1827,28 +1827,40 @@
     for (const r of CFG.progression.raids) if (r.toujours && ![...versions.values()].some((v) => v.raid === r)) version(r, r.taille, 3);
     const L = [];
     for (const v of versions.values()) {
-      const boss = [...v.essais].map(([b, E]) => {
-        E.sort((a, c) => a.debut - c.debut);
-        const i = E.findIndex((e) => e.kill);
-        const avant = i >= 0 ? E.slice(0, i + 1) : E;
-        const wipes = E.filter((e) => !e.kill && e.pct != null);
-        const meilleur = wipes.reduce((m, e) => (!m || e.pct < m.pct ? e : m), null);
-        return { b, E, kill: i >= 0 ? E[i] : null, kills: E.filter((e) => e.kill).length, essais: avant.length, temps: avant.reduce((s, e) => s + (e.fin - e.debut), 0),
-          meilleur, dernier: E.length ? E[E.length - 1] : null, rang: v.raid.boss.indexOf(b) };
-      });
-      // tués dans l'ordre des kills, puis ceux en cours (le plus près d'abord), puis les autres dans l'ordre du raid
-      boss.sort((a, c) => (a.kill && c.kill ? a.kill.debut - c.kill.debut : a.kill ? -1 : c.kill ? 1
-        : a.E.length && c.E.length ? (a.meilleur ? a.meilleur.pct : 100) - (c.meilleur ? c.meilleur.pct : 100) : a.E.length ? -1 : c.E.length ? 1 : a.rang - c.rang));
-      const tous = boss.flatMap((x) => x.E);
-      // le boss en prog de ce raid : le dernier pull sur un boss pas encore down
-      const prog = boss.filter((x) => !x.kill && x.dernier).reduce((m, x) => (!m || x.dernier.debut > m.dernier.debut ? x : m), null);
-      L.push({ ...v, boss, prog, tues: boss.filter((x) => x.kill).length, total: boss.length, essaisTotal: tous.length, killsTotal: tous.filter((e) => e.kill).length,
-        temps: tous.reduce((s, e) => s + (e.fin - e.debut), 0), dernier: tous.reduce((m, e) => Math.max(m, e.debut), 0) });
+      for (const E of v.essais.values()) E.sort((a, c) => a.debut - c.debut);
+      // les équipes de raid de cette version (Warcraft Logs, rapport par rapport ; "" = rapport sans équipe), dans l'ordre de leur premier pull
+      const vues = new Map();
+      for (const E of v.essais.values()) for (const e of E) { const k = equipeDe(e); if (!vues.has(k) || e.debut < vues.get(k)) vues.set(k, e.debut); }
+      v.equipes = [...vues].sort((a, b) => (a[0] === "") - (b[0] === "") || a[1] - b[1]).map(([k]) => k);
+      L.push(resumerVersion(v, null));
     }
     const ordre = (v) => CFG.progression.raids.indexOf(v.raid);
     L.sort((a, b) => ordre(a) - ordre(b) || (b.taille || 0) - (a.taille || 0));
     PR.bilan = { versions: L };
     return PR.bilan;
+  }
+  // L'équipe de raid d'un pull, celle de son rapport sur Warcraft Logs (18/12, Melvin : deux groupes de raid 10 le même soir) ; "" = sans équipe
+  const equipeDe = (e) => (e && e.rap && typeof e.rap.equipe === "string" ? e.rap.equipe.trim().slice(0, 40) : "");
+  const nomEquipe = (k) => k || "Sans équipe";
+  // Le bilan d'une version (raid, taille, difficulté) : ses boss, kills, meilleurs pulls ; ceux d'une seule équipe de raid quand on la donne
+  function resumerVersion(v, equipe) {
+    const boss = [...v.essais].map(([b, tous]) => {
+      const E = equipe == null ? tous : tous.filter((e) => equipeDe(e) === equipe);
+      const i = E.findIndex((e) => e.kill);
+      const avant = i >= 0 ? E.slice(0, i + 1) : E;
+      const wipes = E.filter((e) => !e.kill && e.pct != null);
+      const meilleur = wipes.reduce((m, e) => (!m || e.pct < m.pct ? e : m), null);
+      return { b, E, kill: i >= 0 ? E[i] : null, kills: E.filter((e) => e.kill).length, essais: avant.length, temps: avant.reduce((s, e) => s + (e.fin - e.debut), 0),
+        meilleur, dernier: E.length ? E[E.length - 1] : null, rang: v.raid.boss.indexOf(b) };
+    });
+    // tués dans l'ordre des kills, puis ceux en cours (le plus près d'abord), puis les autres dans l'ordre du raid
+    boss.sort((a, c) => (a.kill && c.kill ? a.kill.debut - c.kill.debut : a.kill ? -1 : c.kill ? 1
+      : a.E.length && c.E.length ? (a.meilleur ? a.meilleur.pct : 100) - (c.meilleur ? c.meilleur.pct : 100) : a.E.length ? -1 : c.E.length ? 1 : a.rang - c.rang));
+    const tous = boss.flatMap((x) => x.E);
+    // le boss en prog de ce raid : le dernier pull sur un boss pas encore down
+    const prog = boss.filter((x) => !x.kill && x.dernier).reduce((m, x) => (!m || x.dernier.debut > m.dernier.debut ? x : m), null);
+    return { ...v, equipe, boss, prog, tues: boss.filter((x) => x.kill).length, total: boss.length, essaisTotal: tous.length, killsTotal: tous.filter((e) => e.kill).length,
+      temps: tous.reduce((s, e) => s + (e.fin - e.debut), 0), dernier: tous.reduce((m, e) => Math.max(m, e.debut), 0) };
   }
   const nomVersion = (v) => [v.taille ? `${v.taille} joueurs` : null, v.diff !== 3 ? DIFFICULTES[v.diff] || `Difficulté ${v.diff}` : null].filter(Boolean).join(" · ");
   const lienWcl = (chemin) => `${CFG.progression.site}${chemin}`;
@@ -1895,7 +1907,7 @@
   function tuilePull(e, n) {
     const duree = chrono(e.fin - e.debut);
     const r = rarete(e.pct);
-    const bulle = [`Pull ${n}`, jourHeure(e.debut), duree, e.kill ? "Kill" : e.pct != null ? `Boss à ${pourcent(e.pct)}` : null, e.phase > 1 ? `Phase ${e.phase}` : null]
+    const bulle = [`Pull ${n}`, equipeDe(e) || null, jourHeure(e.debut), duree, e.kill ? "Kill" : e.pct != null ? `Boss à ${pourcent(e.pct)}` : null, e.phase > 1 ? `Phase ${e.phase}` : null]
       .filter(Boolean).join(" · ");
     return h("a", { class: `pr-pull ${e.kill ? "kill" : "wipe"}`, href: fight(e), target: "_blank", rel: "noopener", title: `${bulle}\nOuvrir sur Warcraft Logs` },
       h("span", { class: `pr-pull-etat${e.kill ? "" : ` wcl-${r}`}` }, e.kill
@@ -1952,7 +1964,7 @@
     const kills = avec.filter((o) => o.e.kill);
     return (kills.length ? kills : avec).reduce((m, o) => (!m || o.e.debut > m.e.debut ? o : m), null);
   }
-  function blocCompo(v, soir) {
+  function blocCompo(v, soir, avecEquipe) {
     const o = compoDe(v, soir);
     if (!o) return null;
     const roster = new Map();
@@ -1962,9 +1974,15 @@
       const [nom, ic, nv] = j;
       const img = h("img", { src: `${ICONES_WCL}${encodeURIComponent(ic || "")}.jpg`, alt: nom, width: 26, height: 26, loading: "lazy", decoding: "async",
         referrerpolicy: "no-referrer", onerror() { if (!this.dataset.repli) { this.dataset.repli = "1"; this.src = srcIcone(null, "large"); } } });
-      const bulle = [nom, nomSpeWcl(ic), nombre(nv) ? `iLvl ${nv}` : null].filter(Boolean).join(" · ");
+      // la bulle au survol (18/12, Melvin : « au moins le nom de la personne ») : le nom en couleur de classe, la classe et la spé, le niveau d'objet
+      const cls = String(ic || "").split("-")[0].toLowerCase();
+      const spe = nomSpeWcl(ic);
+      const bulle = h("span", { class: "pr-joueur-bulle", "aria-hidden": "true" }, h("b", { class: CLASSES_WCL[String(ic || "").split("-")[0]] ? `c-${cls}` : null }, nom),
+        spe ? h("span", {}, spe) : null, nombre(nv) ? h("span", { class: "pr-joueur-il" }, `iLvl ${nv}`) : null);
+      const etiquette = [nom, spe, nombre(nv) ? `iLvl ${nv}` : null].filter(Boolean).join(", ");
       const p = roster.get(plat(nom));
-      return p ? h("a", { class: "pr-joueur", href: lienMembre(p), title: bulle }, img) : h("span", { class: "pr-joueur", title: bulle }, img);
+      return p ? h("a", { class: "pr-joueur", href: lienMembre(p), "aria-label": etiquette }, img, bulle)
+        : h("span", { class: "pr-joueur", tabindex: "0", role: "img", "aria-label": etiquette }, img, bulle);
     };
     const role = (cle, titre) => {
       const L = Array.isArray(o.c[cle]) ? o.c[cle].map(joueur).filter(Boolean) : [];
@@ -1974,16 +1992,27 @@
     return h("div", { class: "pr-compo" },
       h("a", { class: "pr-compo-tete", href: fight(o.e), target: "_blank", rel: "noopener", title: "Ouvrir ce combat sur Warcraft Logs" },
         h("span", { class: "pr-compo-quoi" }, o.e.kill ? "Compo du dernier kill" : "Compo du dernier pull"),
-        h("b", {}, o.x.b.nom), h("span", { class: "pr-compo-quand" }, jourHeure(o.e.debut))),
+        h("b", {}, o.x.b.nom), h("span", { class: "pr-compo-quand" }, avecEquipe ? `${jourHeure(o.e.debut)} · ${nomEquipe(equipeDe(o.e))}` : jourHeure(o.e.debut))),
       il ? h("span", { class: "pr-ilvl", title: "Niveau d'objet moyen" }, il) : null,
       role("t", "Tanks"), role("h", "Heals"), role("d", "DPS"));
   }
 
-  function carteRaid(v) {
+  // L'équipe de raid choisie par carte de raid (V.cle), en mémoire ; rien = toute la guilde
+  const equipeChoisie = new Map();
+  // La carte d'un raid. Deux équipes de raid ou plus sur Warcraft Logs (18/12, Melvin : « des fois on fait 2 groupes de raids pour la même soirée ») :
+  // une rangée « Les deux · <équipe>… » sous l'en-tête ; une équipe choisie, toute la carte se refait sur ses seuls pulls (resumerVersion) ;
+  // les deux : la progression de la guilde, et une ligne de tuiles par équipe sous chaque boss
+  function carteRaid(V) {
+    const equipes = Array.isArray(V.equipes) ? V.equipes : [];
+    const plusieurs = equipes.length > 1;
+    const choix = plusieurs && equipes.includes(equipeChoisie.get(V.cle)) ? equipeChoisie.get(V.cle) : null;
+    const v = choix == null ? V : resumerVersion(V, choix);
+    const parEquipe = plusieurs && choix == null;
     const zoneWcl = v.raid.zone;
     const rg = PR.rangs && PR.rangs[String(zoneWcl)] ? PR.rangs[String(zoneWcl)][String(v.taille)] : null;
     const region = PR.guilde && PR.guilde.region === "EU" ? "Europe" : "Région";
-    const rangs = rg ? [["Monde", rg.monde], [region, rg.region], ["Royaume", rg.serveur]].filter(([, n]) => nombre(n)) : [];
+    // les rangs de Warcraft Logs sont ceux de la guilde : pas sur la carte d'une seule équipe
+    const rangs = rg && choix == null ? [["Monde", rg.monde], [region, rg.region], ["Royaume", rg.serveur]].filter(([, n]) => nombre(n)) : [];
     const progressionWcl = lienGuildeWcl(zoneWcl);
     const versRangee = (x) => () => {
       const el = document.getElementById(`pr-b-${v.raid.id}-${x.b.id}`);
@@ -2002,14 +2031,26 @@
     if (!soirChoisi.has(v.cle) || (soirChoisi.get(v.cle) && !soirees.some((s) => s.cle === soirChoisi.get(v.cle))))
       soirChoisi.set(v.cle, soirees.length > 1 ? soirees[soirees.length - 1].cle : "");
     const soir = () => (soirees.length > 1 ? soirChoisi.get(v.cle) : "");
-    // les tuiles d'un boss : ses pulls de la soirée, numérotés sur toute la prog ; down une soirée d'avant (en farm) : ses kills seulement
+    // les tuiles d'un boss : ses pulls de la soirée, numérotés sur toute la prog (de son équipe quand les équipes sont à part) ;
+    // down une soirée d'avant (en farm) : ses kills seulement
     const pullsDu = (x) => {
       const s = soir();
-      const L = x.E.map((e, i) => ({ e, n: i + 1 }));
+      const compte = new Map(), premier = new Map();
+      const L = x.E.map((e) => {
+        const k = parEquipe ? equipeDe(e) : "";
+        const n = (compte.get(k) || 0) + 1;
+        compte.set(k, n);
+        if (e.kill && !premier.has(k)) premier.set(k, e);
+        return { e, n, k };
+      });
       if (!s) return L;
-      const ici = L.filter((o) => soirDe(o.e.debut) === s);
-      return x.kill && soirDe(x.kill.debut) < s ? ici.filter((o) => o.e.kill) : ici;
+      return L.filter((o) => soirDe(o.e.debut) === s && (o.e.kill || !premier.has(o.k) || soirDe(premier.get(o.k).debut) >= s));
     };
+    const tuiles = (L) => tuilesPulls(L, soir() ? null : progressionWcl);
+    const tuilesDu = (L) => (!parEquipe ? tuiles(L) : h("div", { class: "pr-pulls-eq" }, equipes.map((k) => {
+      const M = L.filter((o) => o.k === k);
+      return M.length ? h("div", { class: "pr-eq-ligne" }, h("span", { class: "pr-eq-nom" }, nomEquipe(k)), tuiles(M)) : null;
+    })));
     const bloc = (x) => {
       const L = pullsDu(x);
       const droite = x.kill
@@ -2028,10 +2069,10 @@
             !x.kill && x.E.length ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
             x.E.length ? compteurs(x.E.length, x.kills, il) : h("span", { class: "pr-rangee-sous" }, "Pas encore pull")),
           droite),
-        L.length ? tuilesPulls(L, soir() ? null : progressionWcl) : null);
+        L.length ? tuilesDu(L) : null);
     };
     const corps = h("div", { class: "pr-corps" });
-    const dessinerCorps = () => fill(corps, blocCompo(v, soir()), h("div", { class: "pr-table" }, v.boss.map(bloc)));
+    const dessinerCorps = () => fill(corps, blocCompo(v, soir(), plusieurs), h("div", { class: "pr-table" }, v.boss.map(bloc)));
     dessinerCorps();
     let rangeeSoirs = null;
     if (soirees.length > 1) {
@@ -2055,7 +2096,25 @@
       // la soirée choisie en vue, la plus récente au bout à droite
       requestAnimationFrame(() => { const a = defile.querySelector(".actif"); defile.scrollLeft = a ? a.offsetLeft + a.offsetWidth - defile.clientWidth + 2 : defile.scrollWidth; });
     }
-    return h("section", { class: "frame pr-raid", id: `pr-raid-${v.raid.id}` },
+    let section = null, rangeeEquipes = null;
+    if (plusieurs) {
+      const actuelle = choix == null ? "*" : choix;
+      const pastilleEq = (k, contenu, titre) => h("button", { type: "button", class: `gd-pastille pr-eq${actuelle === k ? " actif" : ""}`, "aria-pressed": String(actuelle === k),
+        "data-equipe": k, title: titre,
+        onclick() {
+          if (actuelle === k) return;
+          if (k === "*") equipeChoisie.delete(V.cle); else equipeChoisie.set(V.cle, k);
+          const neuf = carteRaid(V);
+          section.replaceWith(neuf);
+          const b = [...neuf.querySelectorAll(".pr-eq")].find((x) => x.dataset.equipe === k);
+          if (b) b.focus({ preventScroll: true });
+        } }, contenu);
+      const resume = (r) => `${r.tues}/${r.total} · ${r.essaisTotal.toLocaleString("fr-FR")} Pull${r.essaisTotal > 1 ? "s" : ""}`;
+      rangeeEquipes = h("div", { class: "pr-equipes", role: "group", "aria-label": "Équipes de raid" },
+        pastilleEq("*", [h("b", {}, equipes.length === 2 ? "Les deux" : "Toute la guilde"), h("span", { class: "pr-eq-n" }, `${V.tues}/${V.total}`)], resume(V)),
+        equipes.map((k) => { const r = resumerVersion(V, k); return pastilleEq(k, [h("b", {}, nomEquipe(k)), h("span", { class: "pr-eq-n" }, `${r.tues}/${r.total}`)], resume(r)); }));
+    }
+    section = h("section", { class: "frame pr-raid", id: `pr-raid-${v.raid.id}` },
       h("header", { class: "pr-raid-tete" },
         h("div", { class: "pr-raid-id" }, h("h2", {}, v.raid.nom),
           h("p", { class: "pr-raid-ligne" }, nomVersion(v) ? h("span", { class: "pr-badge" }, nomVersion(v)) : null,
@@ -2064,10 +2123,12 @@
         h("div", { class: "pr-score", role: "img", "aria-label": `${v.tues} boss down sur ${v.total}` },
           h("span", { class: "pr-score-n" }, h("b", {}, String(v.tues)), h("span", {}, `/${v.total}`)),
           h("span", { class: "pr-segments", style: { "--n": String(v.total) } }, v.boss.map((x) => h("span", { class: etat(x) }))))),
+      rangeeEquipes,
       mur,
       rangeeSoirs,
       corps,
       progressionWcl && v.essaisTotal ? h("p", { class: "pr-raid-pied" }, boutonWcl(progressionWcl, "La progression sur Warcraft Logs")) : null);
+    return section;
   }
 
   function blocSoirees() {
@@ -2097,7 +2158,8 @@
       return h("a", { class: "pr-soiree", href: lienWcl(`/reports/${encodeURIComponent(r.code)}`), target: "_blank", rel: "noopener" },
         h("span", { class: "pr-cal", "aria-hidden": "true" }, h("span", {}, fSemaine.format(d).replace(".", "")), h("b", {}, fNumJour.format(d)), h("span", {}, fMois.format(d).replace(".", ""))),
         h("span", { class: "pr-soiree-id" }, h("span", { class: "pr-soiree-titre" }, r.titre || "Rapport"),
-          h("span", { class: "pr-soiree-sous" }, raid ? h("span", {}, raid.nom) : null, compteurs(essais, kills), dernier > premier ? h("span", {}, dureeCombat(dernier - premier)) : null)),
+          h("span", { class: "pr-soiree-sous" }, texte(r.equipe) ? h("span", { class: "pr-soiree-eq" }, texte(r.equipe).slice(0, 40)) : null,
+            raid ? h("span", {}, raid.nom) : null, compteurs(essais, kills), dernier > premier ? h("span", {}, dureeCombat(dernier - premier)) : null)),
         h("span", { class: "pr-soiree-boss" }, [...parBoss.values()].map((x) => h("span", { class: `pr-mini${x.kill ? " tue" : ""}`, title: `${x.b.nom} : ${x.kill ? "Down" : `${x.essais} Pull${x.essais > 1 ? "s" : ""}`}` }, iconeBoss(x.b)))),
         h("span", { class: "pr-fleche", "aria-hidden": "true" }, "↗"));
     })));
