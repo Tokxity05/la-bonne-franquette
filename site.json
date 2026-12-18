@@ -15,6 +15,7 @@
   "rubriques": [
     { "id": "membres", "titre": "Membres", "icone": "achievement_guildperk_everybodysfriend" },
     { "id": "metiers", "titre": "Métiers", "icone": "trade_blacksmithing" },
+    { "id": "progression", "titre": "Progression", "icone": "inv_misc_head_dragon_black" },
     { "id": "addons", "titre": "Addons", "icone": "inv_misc_gear_01" }
   ],
   "progression": {
