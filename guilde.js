@@ -1961,7 +1961,7 @@
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
           x === v.prog ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En prog") : null),
-          h("span", { class: "pr-rangee-sous" }, x.kill ? [`${pl(x.essais, "pull")}`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
+          h("span", { class: "pr-rangee-sous" }, x.kill ? [`down au ${x.essais === 1 ? "1er" : `${x.essais}e`} pull`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
             : x.E.length ? `${pl(x.E.length, "pull")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore pull")),
         h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
         h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au first kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
