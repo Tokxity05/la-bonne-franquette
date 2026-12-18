@@ -3,8 +3,10 @@ Lancé par GitHub Actions avec le robot des Membres (.github/workflows/membres.y
 secrets du dépôt WCL_ID et WCL_SECRET (créés par Melvin sur Warcraft Logs, 16/12) : sans eux, le script ne fait rien.
 Écrit data/progression.json, et seulement quand quelque chose a changé :
   { maj, site, guilde { id, nom, serveur, region }, rangs { <zone>: { <taille>: { monde, region, serveur } } },
-    rapports: [ { code, titre, par, debut, fin, zone, combats: [ [combat, rencontre, taille, difficulté, tué 1|0, pourcentage, début, fin, phase] ] } ] }
-  (heures en millisecondes UNIX ; un combat = un essai sur un boss, les monstres entre deux boss n'y sont pas).
+    rapports: [ { code, titre, par, debut, fin, zone, combats: [ [combat, rencontre, taille, difficulté, tué 1|0, pourcentage, début, fin, phase] ],
+                  compo: { <combat>: { i: niveau d'objet moyen, t | h | d: [ [nom, icône « Classe-Spé », niveau d'objet] ] } } } ] }
+  (heures en millisecondes UNIX ; un combat = un essai sur un boss, les monstres entre deux boss n'y sont pas ; compo = les tanks, soigneurs et
+  dps des kills et du dernier pull de chaque boss, comme la composition de la page de progression de Warcraft Logs : playerDetails).
 Un rapport déjà lu ne se relit que si sa fin a bougé (journal envoyé en direct pendant la soirée). Les noms français des boss et des raids sont
 dans site.json > progression, la page les pose. Python standard, aucune dépendance."""
 import base64
@@ -33,6 +35,8 @@ PAIRES = [("https://forever.warcraftlogs.com/oauth/token", "https://classic.warc
 PAGES_MAX = 10      # 100 rapports par page
 LOT = 8             # rapports lus par requête (alias GraphQL)
 CODE = re.compile(r"^[A-Za-z0-9]{8,32}$")
+ICONE = re.compile(r"^[A-Za-z]{2,20}(-[A-Za-z]{2,24})?$")
+ROLES = (("t", "tanks"), ("h", "healers"), ("d", "dps"))
 
 
 class Refus(Exception):
@@ -158,6 +162,41 @@ def combats_de(api, jt, codes):
     return sortie
 
 
+def compositions(api, jt, code, combats):
+    """La composition des kills et du dernier pull de chaque boss d'un rapport : rôle, icône de spé et niveau d'objet de chaque joueur (playerDetails),
+    niveau d'objet moyen du combat ; {} quand le rapport n'a aucun boss."""
+    derniers = {}
+    for f in combats:
+        derniers[f[1]] = max(derniers.get(f[1], 0), f[0])
+    choisis = sorted({f[0] for f in combats if f[4]} | set(derniers.values()))
+    if not choisis:
+        return {}
+    corps = " ".join(f"f{i}: playerDetails(fightIDs: [{i}], translate: false)" for i in choisis)
+    corps += " fights(fightIDs: [" + ", ".join(str(i) for i in choisis) + "]) { id averageItemLevel }"
+    r = ((requete(api, jt, 'query { reportData { report(code: "' + code + '") { ' + corps + " } } }").get("reportData") or {}).get("report") or {})
+    moyen = {f.get("id"): f.get("averageItemLevel") for f in r.get("fights") or [] if f}
+    sortie = {}
+    for i in choisis:
+        pd = r.get(f"f{i}") or {}
+        pd = (pd.get("data") or pd).get("playerDetails") or {}
+        c = {}
+        for cle, role in ROLES:
+            L = []
+            for p in pd.get(role) or []:
+                if not isinstance(p, dict) or not isinstance(p.get("name"), str):
+                    continue
+                ic = p.get("icon") if isinstance(p.get("icon"), str) and ICONE.match(p["icon"]) else (p.get("type") if isinstance(p.get("type"), str) and ICONE.match(p["type"]) else None)
+                nv = p.get("maxItemLevel") or p.get("minItemLevel")
+                L.append([p["name"][:24], ic, round(nv) if isinstance(nv, (int, float)) else None])
+            if L:
+                c[cle] = sorted(L, key=lambda x: (x[1] or "", x[0]))
+        if isinstance(moyen.get(i), (int, float)) and moyen[i] > 0:
+            c["i"] = round(moyen[i], 1)
+        if c:
+            sortie[str(i)] = c
+    return sortie
+
+
 def rangs(api, jt, gid, cles):
     """Le rang de progression de la guilde par zone et par taille de raid (monde, région, royaume) ; rien quand Warcraft Logs n'en donne pas."""
     sortie = {}
@@ -191,12 +230,23 @@ def main():
         liste = liste_rapports(api, jt, cfg["id"])
         a_lire = [r["code"] for r in liste if r["code"] not in garde or garde[r["code"]].get("fin") != int(r.get("endTime") or 0)]
         lus = combats_de(api, jt, a_lire) if a_lire else {}
-        rapports = []
+        rapports, compos = [], 0
         for r in sorted(liste, key=lambda x: x.get("startTime") or 0, reverse=True):
             c = r["code"]
             combats = lus[c] if c in lus else (garde.get(c) or {}).get("combats") or []
-            rapports.append({"code": c, "titre": r.get("title") or "", "par": (r.get("owner") or {}).get("name"), "debut": int(r.get("startTime") or 0),
-                             "fin": int(r.get("endTime") or 0), "zone": (r.get("zone") or {}).get("id"), "combats": combats})
+            entree = {"code": c, "titre": r.get("title") or "", "par": (r.get("owner") or {}).get("name"), "debut": int(r.get("startTime") or 0),
+                      "fin": int(r.get("endTime") or 0), "zone": (r.get("zone") or {}).get("id"), "combats": combats}
+            # la composition se lit avec les combats (rapport neuf ou qui a bougé), ou une fois pour un rapport lu avant elle (18/12)
+            compo = (garde.get(c) or {}).get("compo") if c not in lus else None
+            if compo is None and combats:
+                try:
+                    compo = compositions(api, jt, c, combats)
+                    compos += 1
+                except Refus as e:
+                    print(f"  composition de {c} : {e}")
+            if compo is not None:
+                entree["compo"] = compo
+            rapports.append(entree)
         zones = {}
         for r in rapports:
             for f in r["combats"]:
@@ -224,7 +274,8 @@ def main():
     tmp = SORTIE.with_suffix(".tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     tmp.replace(SORTIE)
-    print(f"Progression écrite : {len(rapports)} rapports, {sum(len(r['combats']) for r in rapports)} essais ({len(a_lire)} rapport(s) relu(s)).")
+    print(f"Progression écrite : {len(rapports)} rapports, {sum(len(r['combats']) for r in rapports)} essais ({len(a_lire)} rapport(s) relu(s), "
+          f"{compos} composition(s) lue(s)).")
     return 0
 
 
