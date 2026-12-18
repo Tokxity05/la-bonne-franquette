@@ -518,16 +518,40 @@ a.q-common:hover, a.q-uncommon:hover, a.q-rare:hover, a.q-epic:hover { text-deco
   margin-top: 10px; padding: 3px 14px; font-size: .78rem; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums;
   color: var(--or-pale); background: rgba(233, 199, 126, .07); border: 1px solid rgba(233, 199, 126, .32); border-radius: 999px;
 }
-/* La tuile Progression : une ligne par raid (nom, taille, X/N, barre) */
-.gd-prog-tuile { list-style: none; display: grid; gap: 10px; width: 100%; max-width: 300px; margin: 12px 0 0; padding: 0; text-align: left; }
-.gd-prog-tuile li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; column-gap: 8px; row-gap: 5px; }
-.gd-prog-nom { overflow: hidden; font-size: .86rem; color: var(--texte); white-space: nowrap; text-overflow: ellipsis; }
-.gd-prog-taille { padding: 1px 6px; font-size: .64rem; font-weight: 600; letter-spacing: .04em; color: var(--texte-3); border: 1px solid rgba(150, 180, 235, .22); border-radius: 999px; }
-.gd-prog-n { font-family: var(--font-title); font-size: 1.05rem; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; color: var(--or-pale); }
-.gd-prog-barre { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(150, 180, 235, .1); }
+/* La tuile Progression : sur toute la largeur, un bloc par raid (nom, taille, X/N, barre, boss en icônes, la ligne du moment) */
+.gd-rubriques.avec-large { grid-template-columns: repeat(var(--simples), minmax(0, 1fr)); }
+@media (max-width: 560px) { .gd-rubriques.avec-large { grid-template-columns: 1fr; } }
+.gd-rubrique-large { grid-column: 1 / -1; padding: 26px 24px 24px; }
+.gd-rubrique-large:hover { transform: none; }
+.gd-large-tete { display: flex; flex-direction: column; align-items: center; gap: 6px; color: inherit; }
+.gd-large-tete:hover { text-decoration: none; }
+.gd-prog-raids { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 14px; width: 100%; margin-top: 18px; }
+.gd-prog-raid {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px; text-align: left; color: var(--texte);
+  background: rgba(4, 8, 18, .38); border: 1px solid var(--ligne); border-radius: var(--r); transition: border-color .3s, background-color .3s;
+}
+.gd-prog-raid:hover { text-decoration: none; border-color: rgba(79, 217, 207, .35); background: rgba(79, 217, 207, .05); }
+.gd-prog-raid-tete { display: flex; align-items: baseline; gap: 8px; }
+.gd-prog-raid-nom { overflow: hidden; font-family: var(--font-title); font-size: 1.12rem; font-weight: 700; color: var(--ivoire); white-space: nowrap; text-overflow: ellipsis; }
+.gd-prog-taille { flex: none; padding: 1px 6px; font-size: .64rem; font-weight: 600; letter-spacing: .04em; color: var(--texte-3); border: 1px solid rgba(150, 180, 235, .22); border-radius: 999px; }
+.gd-prog-n { margin-left: auto; font-family: var(--font-title); font-size: 1.6rem; font-weight: 700; line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: var(--or-pale); }
+.gd-prog-n small { font-size: .95rem; color: var(--texte-3); }
+.gd-prog-barre { height: 5px; overflow: hidden; border-radius: 999px; background: rgba(150, 180, 235, .1); }
 .gd-prog-barre > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b8913f, var(--or)); }
-.gd-prog-tuile li.fini .gd-prog-barre > span { background: linear-gradient(90deg, #4fae5a, #80e666); }
-.gd-prog-tuile li.vierge .gd-prog-nom, .gd-prog-tuile li.vierge .gd-prog-n { color: var(--texte-3); }
+.gd-prog-raid.fini .gd-prog-barre > span { background: linear-gradient(90deg, #4fae5a, #80e666); }
+.gd-prog-boss { display: flex; flex-wrap: wrap; gap: 4px; }
+.gd-prog-boss > span { width: 26px; height: 26px; overflow: hidden; border-radius: 6px; background: rgba(150, 180, 235, .08); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+.gd-prog-boss img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gd-prog-boss .rien img { filter: grayscale(1) brightness(.4); }
+.gd-prog-boss .tue { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(233, 199, 126, .7); }
+.gd-prog-boss .encours { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px var(--turquoise); }
+.gd-prog-ligne { margin-top: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: .84rem; color: var(--texte-2); }
+.gd-prog-mot { font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--texte-3); }
+.gd-prog-mot.encours { color: var(--turquoise); }
+.gd-prog-mot.tue { color: var(--or); }
+.gd-prog-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gd-prog-date { color: var(--texte-3); }
+.gd-prog-raid.vierge .gd-prog-raid-nom, .gd-prog-raid.vierge .gd-prog-n { color: var(--texte-3); }
 
 /* La grande recherche « Qui sait faire… ? » */
 .gd-cherche {
