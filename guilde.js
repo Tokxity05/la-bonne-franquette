@@ -490,13 +490,40 @@
   }
   // Les rubriques en grandes tuiles, d'après site.json : icône, titre, une ligne, un chiffre
   function tuilesRubriques() {
-    const L = rubriquesConnues();
+    // une rubrique peut rester hors des tuiles (site.json > accueil: false ; 18/12, Melvin : la tuile Addons « on s'en fout »)
+    const L = rubriquesConnues().filter((r) => r.accueil !== false);
     if (!L.length) return null;
-    return h("nav", { class: "gd-rubriques", "aria-label": "Les rubriques" }, L.map((r) => {
-      const def = RUBRIQUES[r.id], bloc = def.tuile ? def.tuile() : null, n = !bloc && def.compte ? def.compte() : null;
+    // les tuiles ordinaires en colonnes égales quand une tuile prend toute la largeur (pas de trou sur la première rangée)
+    const nav = h("nav", { class: "gd-rubriques", "aria-label": "Les rubriques" });
+    let simples = 0;
+    fill(nav, L.map((r) => {
+      const def = RUBRIQUES[r.id], large = def.tuileLarge ? def.tuileLarge(r) : null;
+      if (large) { nav.classList.add("avec-large"); return large; }
+      simples++;
+      const n = def.compte ? def.compte() : null;
       return h("a", { class: "gd-tuile gd-rubrique", href: def.href }, r.icone ? icone(r.icone, "lg") : null, h("span", { class: "gd-tuile-nom" }, r.titre),
-        r.desc ? h("span", { class: "gd-rubrique-desc" }, r.desc) : null, bloc, n ? h("span", { class: "gd-rubrique-chiffre" }, n) : null);
+        r.desc ? h("span", { class: "gd-rubrique-desc" }, r.desc) : null, n ? h("span", { class: "gd-rubrique-chiffre" }, n) : null);
     }));
+    nav.style.setProperty("--simples", String(Math.max(1, simples)));
+    return nav;
+  }
+  // Un raid sur la tuile Progression de l'accueil
+  function blocRaidAccueil(v) {
+    const etat = (x) => (x.kill ? "tue" : x.E.length ? "encours" : "rien");
+    const ordre = v.raid.boss.map((b) => v.boss.find((x) => x.b === b)).filter(Boolean);
+    const derniers = v.boss.filter((x) => x.kill).sort((a, c) => c.kill.debut - a.kill.debut);
+    const ligne = v.prog ? [h("span", { class: "gd-prog-mot encours" }, "En prog"), v.prog.b.nom,
+      v.prog.meilleur ? h("span", { class: `gd-prog-pct wcl-${rarete(v.prog.meilleur.pct)}` }, pourcent(v.prog.meilleur.pct)) : null]
+      : v.total && v.tues === v.total ? [h("span", { class: "gd-prog-mot tue" }, "Clean")]
+      : derniers.length ? [h("span", { class: "gd-prog-mot tue" }, "Dernier down"), derniers[0].b.nom, h("span", { class: "gd-prog-date" }, jourFr(fJourMois, new Date(derniers[0].kill.debut)))]
+      : [h("span", { class: "gd-prog-mot" }, "Pas encore de log")];
+    return h("a", { class: `gd-prog-raid${v.total && v.tues === v.total ? " fini" : v.essaisTotal ? "" : " vierge"}`, href: `#/progression/${encodeURIComponent(v.raid.id)}` },
+      h("span", { class: "gd-prog-raid-tete" }, h("span", { class: "gd-prog-raid-nom" }, v.raid.nom), h("span", { class: "gd-prog-taille", title: `Raid ${v.taille}` }, `R${v.taille}`),
+        h("b", { class: "gd-prog-n", "aria-label": `${v.tues} boss down sur ${v.total}` }, v.tues, h("small", {}, `/${v.total}`))),
+      h("span", { class: "gd-prog-barre", "aria-hidden": "true" }, h("span", { style: { width: `${v.total ? Math.round((100 * v.tues) / v.total) : 0}%` } })),
+      h("span", { class: "gd-prog-boss", "aria-hidden": "true" }, ordre.map((x) => h("span", { class: etat(x), title: x.b.nom },
+        h("img", { src: imageBoss(x.b, "icone"), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", onerror() { this.remove(); } })))),
+      h("span", { class: "gd-prog-ligne" }, ligne));
   }
 
   // ---------------------------------------------------------------- Les membres (data/membres.json, l'armurerie officielle)
@@ -2177,7 +2204,11 @@
     if (!B) return;
     vue.append(h("div", { class: "stack" }, B.versions.map(carteRaid), blocSoirees()));
     const voulu = params[0] && document.getElementById(`pr-raid-${params[0]}`);
-    if (voulu) requestAnimationFrame(() => voulu.scrollIntoView({ block: "start" }));
+    // la carte voulue juste sous le menu (collant sur grand écran)
+    if (voulu) requestAnimationFrame(() => {
+      const menu = document.querySelector(".gd-menu"), collant = menu && getComputedStyle(menu).position === "sticky" ? menu.getBoundingClientRect().height : 0;
+      window.scrollTo({ top: Math.max(0, window.scrollY + voulu.getBoundingClientRect().top - collant - 14) });
+    });
   }
 
   function pageIntrouvable(filAriane) {
@@ -2209,16 +2240,15 @@
     progression: {
       titre: "Progression", href: "#/progression",
       routes: { progression: (p) => pageProgression(p) },
-      // 18/12 (Melvin : « 4/13 · 1/9, on sait pas de quel raid on parle ») : une ligne par raid sur la tuile, son nom, sa taille, X/N et la barre
-      tuile: () => {
+      // 18/12 (Melvin : « 4/13 · 1/9, on sait pas de quel raid on parle », puis « élargir la progression ») : une tuile sur toute la largeur,
+      // un bloc par raid (nom, taille, X/N, barre, les boss en icônes, le boss en prog ou le dernier down), chacun mène à sa carte
+      tuileLarge: (r) => {
         const B = bilanProgression();
         const L = B ? B.versions.filter((v) => v.essaisTotal || v.raid.toujours) : [];
         if (!L.length) return null;
-        return h("ul", { class: "gd-prog-tuile" }, L.map((v) => h("li", { class: v.total && v.tues === v.total ? "fini" : v.tues ? null : "vierge" },
-          h("span", { class: "gd-prog-nom" }, v.raid.nom),
-          h("span", { class: "gd-prog-taille", title: `Raid ${v.taille}` }, `R${v.taille}`),
-          h("b", { class: "gd-prog-n", "aria-label": `${v.tues} boss down sur ${v.total}` }, `${v.tues}/${v.total}`),
-          h("span", { class: "gd-prog-barre", "aria-hidden": "true" }, h("span", { style: { width: `${v.total ? Math.round((100 * v.tues) / v.total) : 0}%` } })))));
+        return h("div", { class: "gd-tuile gd-rubrique gd-rubrique-large" },
+          h("a", { class: "gd-large-tete", href: "#/progression" }, r.icone ? icone(r.icone, "lg") : null, h("span", { class: "gd-tuile-nom" }, r.titre)),
+          h("div", { class: "gd-prog-raids" }, L.map(blocRaidAccueil)));
       },
     },
     addons: {
@@ -2251,7 +2281,7 @@
       nom: texte(g.nom) || GUILDE_DEFAUT.nom, court: texte(g.court) || GUILDE_DEFAUT.court, accroche: texte(g.accroche),
       presentation: Array.isArray(g.presentation) ? g.presentation.map(texte).filter(Boolean) : texte(g.presentation) ? [texte(g.presentation)] : [],
       rubriques: (s && Array.isArray(s.rubriques) ? s.rubriques : []).filter((r) => texte(r && r.titre) && bon(r))
-        .map((r) => ({ id: r.id, titre: texte(r.titre), icone: texte(r.icone), desc: texte(r.desc) })),
+        .map((r) => ({ id: r.id, titre: texte(r.titre), icone: texte(r.icone), desc: texte(r.desc), accueil: r.accueil !== false })),
       addons: [],
       nouveautesMin: nombre(s && s.nouveautes && s.nouveautes.competenceMin) ?? 200,
       nouveautesForeverMin: nombre(s && s.nouveautes && s.nouveautes.foreverMin) ?? 100,
