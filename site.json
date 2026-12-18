@@ -47,7 +47,7 @@
         { "id": 3490, "nom": "Sonya Sanctombre" },
         { "id": 3488, "nom": "Umbrinoth" }
       ] },
-      { "id": "onyxia", "nom": "Repaire d'Onyxia", "taille": 40, "zone": 3004, "boss": [
+      { "id": "onyxia", "nom": "Repaire d'Onyxia", "taille": 40, "zone": 3004, "toujours": true, "boss": [
         { "id": 301084, "nom": "Onyxia", "autres": [251084, 1084], "image": 1084 }
       ] }
     ]
