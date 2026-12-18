@@ -1772,7 +1772,6 @@
   const LOGS_MAX = 4;
   const fJourCourt = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric", month: "short" });
   const fJourNum = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "2-digit", month: "2-digit" });   // 13/12, sous les barres
-  const rangTry = (n) => (n === 1 ? "1er" : `${n}e`);
   const fSemaine = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, weekday: "short" });
   const fMois = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, month: "short" });
   const fNumJour = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric" });
@@ -1910,8 +1909,8 @@
   function detailBoss(x) {
     const fait = (t, val, cls) => h("div", { class: `gd-fait${cls ? ` ${cls}` : ""}` }, h("dt", {}, t), h("dd", {}, val));
     const faits = x.kill
-      ? [fait("First kill", `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`, "or"), fait("Down au", `${rangTry(x.essais)} try`),
-        fait("Kill en", chrono(x.kill.fin - x.kill.debut)), fait("Pulls", String(x.E.length)), fait("Kills", String(x.kills))]
+      ? [fait("First kill", `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`, "or"), fait("Kill en", chrono(x.kill.fin - x.kill.debut)),
+        fait("Pulls", String(x.E.length)), fait("Kills", String(x.kills)), fait("Wipes", String(x.E.length - x.kills))]
       : [fait("Meilleur pull", x.meilleur ? pourcent(x.meilleur.pct) : "—", "or"), fait("Pulls", String(x.E.length)),
         fait("Temps de combat", dureeCombat(x.temps)), fait("Dernier pull", majuscule(quandCourt(x.dernier.debut)))];
     return [h("dl", { class: "gd-faits pr-faits" }, faits),
@@ -1963,7 +1962,7 @@
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
           !x.kill && x.E.length ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
-          h("span", { class: "pr-rangee-sous" }, x.kill ? [`down au ${rangTry(x.essais)} try`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
+          h("span", { class: "pr-rangee-sous" }, x.kill ? `${pl(x.E.length, "pull")} · ${pl(x.kills, "kill")} · kill en ${chrono(x.kill.fin - x.kill.debut)}`
             : x.E.length ? `${pl(x.E.length, "pull")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore pull")),
         h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
         h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au first kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
