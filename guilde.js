@@ -1918,6 +1918,24 @@
         h("div", { class: "pr-graphe-zone" }, barresEssais(x.E, { grand: true }), soireesSous(x.E)))];
   }
 
+  // Une pastille de chiffre sous le nom d'un boss : « 2 pulls », « 2 kills » (en or), « kill en 3:49 »
+  const stat = (val, apres, { avant = null, cls = "" } = {}) => h("span", { class: `pr-stat${cls ? ` ${cls}` : ""}` },
+    avant ? h("span", {}, avant) : null, h("b", {}, String(val)), apres ? h("span", {}, apres) : null);
+
+  // Le boss tombé : un médaillon d'or coché et « Down » en lettres d'or ; la date du first kill au survol
+  function badgeDown(x) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("class", "pr-tue-ic"); svg.setAttribute("aria-hidden", "true");
+    const rond = document.createElementNS(NS, "circle");
+    rond.setAttribute("cx", "10"); rond.setAttribute("cy", "10"); rond.setAttribute("r", "8.6");
+    const coche = document.createElementNS(NS, "path");
+    coche.setAttribute("d", "M6 10.3l2.6 2.6 5.4-5.8");
+    svg.append(rond, coche);
+    return h("span", { class: "pr-tue", title: `First kill : ${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}` },
+      svg, h("span", {}, "Down"));
+  }
+
   function carteRaid(v) {
     const zoneWcl = v.raid.zone;
     const rg = PR.rangs && PR.rangs[String(zoneWcl)] ? PR.rangs[String(zoneWcl)][String(v.taille)] : null;
@@ -1950,7 +1968,7 @@
         x.kill ? h("span", { class: "pr-tranche-etat" }, "✓") : x.meilleur ? h("span", { class: "pr-tranche-etat" }, pourcent(x.meilleur.pct)) : null))));
     const rangee = (x) => {
       const droite = x.kill
-        ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-tue" }, "Down"), h("span", { class: "pr-date" }, `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`))
+        ? h("div", { class: "pr-col-etat" }, badgeDown(x))
         : x.meilleur ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-jauge", title: `Meilleur pull : boss à ${pourcent(x.meilleur.pct)}` },
           h("span", { style: { width: `${Math.max(2, 100 - x.meilleur.pct)}%` } })), h("span", { class: "pr-pct" }, pourcent(x.meilleur.pct)))
           : h("div", { class: "pr-col-etat" }, h("span", { class: "pr-rien" }, "—"));
@@ -1962,8 +1980,11 @@
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
           !x.kill && x.E.length ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
-          h("span", { class: "pr-rangee-sous" }, x.kill ? `${pl(x.E.length, "pull")} · ${pl(x.kills, "kill")} · kill en ${chrono(x.kill.fin - x.kill.debut)}`
-            : x.E.length ? `${pl(x.E.length, "pull")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore pull")),
+          x.E.length ? h("span", { class: "pr-stats" }, x.kill
+            ? [stat(x.E.length, x.E.length > 1 ? "pulls" : "pull"), stat(x.kills, x.kills > 1 ? "kills" : "kill", { cls: "kill" }),
+              stat(chrono(x.kill.fin - x.kill.debut), null, { avant: "kill en" })]
+            : [stat(x.E.length, x.E.length > 1 ? "pulls" : "pull"), stat(quandCourt(x.dernier.debut), null, { avant: "dernier" })])
+            : h("span", { class: "pr-rangee-sous" }, "Pas encore pull")),
         h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
         h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au first kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
         droite);
