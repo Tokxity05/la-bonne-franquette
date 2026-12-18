@@ -518,6 +518,16 @@ a.q-common:hover, a.q-uncommon:hover, a.q-rare:hover, a.q-epic:hover { text-deco
   margin-top: 10px; padding: 3px 14px; font-size: .78rem; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums;
   color: var(--or-pale); background: rgba(233, 199, 126, .07); border: 1px solid rgba(233, 199, 126, .32); border-radius: 999px;
 }
+/* La tuile Progression : une ligne par raid (nom, taille, X/N, barre) */
+.gd-prog-tuile { list-style: none; display: grid; gap: 10px; width: 100%; max-width: 300px; margin: 12px 0 0; padding: 0; text-align: left; }
+.gd-prog-tuile li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; column-gap: 8px; row-gap: 5px; }
+.gd-prog-nom { overflow: hidden; font-size: .86rem; color: var(--texte); white-space: nowrap; text-overflow: ellipsis; }
+.gd-prog-taille { padding: 1px 6px; font-size: .64rem; font-weight: 600; letter-spacing: .04em; color: var(--texte-3); border: 1px solid rgba(150, 180, 235, .22); border-radius: 999px; }
+.gd-prog-n { font-family: var(--font-title); font-size: 1.05rem; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; color: var(--or-pale); }
+.gd-prog-barre { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(150, 180, 235, .1); }
+.gd-prog-barre > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b8913f, var(--or)); }
+.gd-prog-tuile li.fini .gd-prog-barre > span { background: linear-gradient(90deg, #4fae5a, #80e666); }
+.gd-prog-tuile li.vierge .gd-prog-nom, .gd-prog-tuile li.vierge .gd-prog-n { color: var(--texte-3); }
 
 /* La grande recherche « Qui sait faire… ? » */
 .gd-cherche {
