@@ -1513,6 +1513,21 @@ a.pr-col-etat:hover .pr-meilleur-l { color: var(--texte); }
 .pr-pull.plus .pr-pull-etat { color: var(--texte); }
 .pr-pull.plus .pr-pull-info { font-size: .74rem; }
 
+/* --- Les soirées de raid : une pastille par soirée (la plus récente au bout, choisie d'office), « Toutes » à droite ; la rangée défile de côté */
+.pr-soirs { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; }
+.pr-soirs-defile { display: flex; gap: 6px; min-width: 0; padding: 2px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ligne-forte) transparent; }
+.pr-soir { flex: none; gap: 5px; padding: 0 12px; }
+.pr-soirs > .pr-soir { margin-left: auto; }
+.pr-soir b { font-size: .84rem; font-weight: 600; color: inherit; font-variant-numeric: tabular-nums; }
+.pr-soir.actif b { color: inherit; }
+.pr-soir-j { font-size: .72rem; color: var(--texte-3); }
+.pr-soir.actif .pr-soir-j { color: var(--turquoise); }
+.pr-soir-down { width: 13px; height: 13px; flex: none; }
+.pr-soir-down circle { fill: var(--or); }
+.pr-soir-down path { fill: none; stroke: #1a1206; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pr-soir:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 1px; }
+.pr-boss.absent .pr-rangee { opacity: .5; }
+
 /* --- La composition du dernier kill, comme sur la page de progression de Warcraft Logs : niveau d'objet moyen, tanks, heals et DPS */
 .pr-compo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 0 0 14px; padding: 10px 16px; background: #141414; border: 1px solid #303030;
   border-radius: 4px; font-family: Avenir, "Segoe UI", Arial, sans-serif; }
