@@ -1528,6 +1528,17 @@ a.pr-col-etat:hover .pr-meilleur-l { color: var(--texte); }
 .pr-soir:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 1px; }
 .pr-boss.absent .pr-rangee { opacity: .5; }
 
+/* --- Les équipes de raid (Warcraft Logs) : une pastille par équipe et son X/N, sous l'en-tête ; dans la vue des deux, une ligne de tuiles par équipe */
+.pr-equipes { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+.pr-eq { gap: 8px; }
+.pr-eq b { font-size: .86rem; font-weight: 600; color: inherit; }
+.pr-eq.actif b { color: inherit; }
+.pr-eq-n { font-size: .74rem; font-weight: 600; color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.pr-eq.actif .pr-eq-n { color: var(--turquoise); }
+.pr-eq:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 1px; }
+.pr-eq-nom { display: block; padding: 0 10px 5px 68px; font-size: .64rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--turquoise); }
+.pr-soiree-eq { font-weight: 600; color: var(--turquoise); }
+
 /* --- La composition du dernier kill, comme sur la page de progression de Warcraft Logs : niveau d'objet moyen, tanks, heals et DPS */
 .pr-compo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 0 0 14px; padding: 10px 16px; background: #141414; border: 1px solid #303030;
   border-radius: 4px; font-family: Avenir, "Segoe UI", Arial, sans-serif; }
@@ -1544,7 +1555,22 @@ a.pr-col-etat:hover .pr-meilleur-l { color: var(--texte); }
 .pr-joueur { line-height: 0; border-radius: 50%; }
 .pr-joueur img { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .85); transition: transform .15s, box-shadow .15s; }
 a.pr-joueur:hover img { transform: scale(1.15); box-shadow: 0 0 0 2px var(--turquoise-vif); }
-a.pr-joueur:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
+.pr-joueur:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
+.pr-joueur:hover img, .pr-joueur:focus-visible img { transform: scale(1.15); }
+/* la bulle d'un joueur : au-dessus de l'icône, le nom en couleur de classe, la spé, le niveau d'objet ; le cadre qui la porte passe devant le suivant */
+.pr-joueur { position: relative; }
+.frame:has(.pr-joueur:hover, .pr-joueur:focus) { z-index: 3; }
+.pr-joueur-bulle {
+  position: absolute; bottom: calc(100% + 9px); left: 50%; z-index: 5; display: grid; justify-items: center; gap: 1px; padding: 7px 11px 8px;
+  font-size: .76rem; line-height: 1.35; color: var(--texte-2); white-space: nowrap; pointer-events: none;
+  background: var(--verre-opaque); border: 1px solid var(--ligne-forte); border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, .55);
+  opacity: 0; visibility: hidden; transform: translate(-50%, 4px); transition: opacity .12s, transform .12s, visibility 0s .12s;
+}
+.pr-joueur-bulle::after { content: ""; position: absolute; bottom: -5px; left: 50%; width: 9px; height: 9px; margin-left: -5px; background: #131d35;
+  border: solid var(--ligne-forte); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.pr-joueur-bulle b { font-size: .86rem; font-weight: 700; }
+.pr-joueur-il { color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.pr-joueur:hover .pr-joueur-bulle, .pr-joueur:focus .pr-joueur-bulle { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .12s, transform .12s; }
 
 /* --- Les boutons vers Warcraft Logs : leur logo, le libellé, la flèche */
 .pr-btn-wcl { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; font-size: .84rem; font-weight: 600; color: var(--texte);
@@ -1576,6 +1602,7 @@ a.pr-joueur:focus-visible { outline: 2px solid var(--turquoise-vif); outline-off
 @media (max-width: 900px) {
   .pr-rangee { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; }
   .pr-pulls { padding-left: 62px; }
+  .pr-eq-nom { padding-left: 62px; }
   .pr-mur { height: 160px; overflow-x: auto; scrollbar-width: none; }
   .pr-tranche { flex: 0 0 58px; }
   .pr-tranche-etat { font-size: .72rem; }
@@ -1591,6 +1618,7 @@ a.pr-joueur:focus-visible { outline: 2px solid var(--turquoise-vif); outline-off
   .pr-rangee { gap: 10px; padding: 8px 4px; }
   .pr-meilleur { display: none; }
   .pr-pulls { padding: 0 4px 12px; }
+  .pr-eq-nom { padding-left: 4px; }
   .pr-pull { flex: 0 1 calc(50% - 3px); width: auto; min-width: 0; }
   .pr-compo { gap: 10px 16px; padding: 10px 12px; }
   .pr-col-etat { flex-direction: column; align-items: flex-end; gap: 3px; }
@@ -1600,8 +1628,8 @@ a.pr-joueur:focus-visible { outline: 2px solid var(--turquoise-vif); outline-off
 }
 @media (prefers-reduced-motion: reduce) {
   .pr-direct, .pr-boss.eclaire { animation: none; }
-  .pr-pull, .pr-joueur img { transition: none; }
-  .pr-pull:hover, a.pr-joueur:hover img { transform: none; }
+  .pr-pull, .pr-joueur img, .pr-joueur-bulle { transition: none; }
+  .pr-pull:hover, .pr-joueur:hover img, .pr-joueur:focus-visible img { transform: none; }
   .pr-rangee:hover .pr-tue::after { transition: none; }
   .pr-tranche, .pr-tranche img, .pr-tranche-nom { transition: none; }
 }
