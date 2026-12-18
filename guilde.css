@@ -1379,27 +1379,6 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
   letter-spacing: .1em; text-transform: uppercase; color: var(--turquoise-vif); background: var(--turquoise-voile); border: 1px solid rgba(79, 217, 207, .35); border-radius: 999px; }
 .pr-direct { width: 7px; height: 7px; border-radius: 50%; background: var(--turquoise); box-shadow: 0 0 0 0 rgba(79, 217, 207, .6); animation: pr-pouls 2.4s ease-out infinite; }
 @keyframes pr-pouls { 0% { box-shadow: 0 0 0 0 rgba(79, 217, 207, .55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(79, 217, 207, 0); } }
-.pr-detail { display: grid; gap: 10px; margin: 2px 0 8px; padding: 12px 14px 12px 64px; background: rgba(4, 8, 18, .32);
-  border: 1px solid var(--ligne); border-radius: 12px; }
-.pr-detail[hidden] { display: none; }
-.pr-faits { gap: 6px; }
-.pr-faits .gd-fait { flex: 0 1 150px; min-width: 0; padding: 7px 12px; }
-.pr-graphe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; min-width: 0; padding: 12px 14px 8px; background: rgba(4, 8, 18, .38); border: 1px solid var(--ligne); border-radius: var(--r); }
-.pr-graphe-axe { display: flex; flex-direction: column; justify-content: space-between; height: 96px; font-size: .64rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texte-3); text-align: right; }
-.pr-graphe-axe span:first-child { color: var(--or); }
-.pr-graphe-zone { min-width: 0; }
-.pr-barres.grand, .pr-graphe-jours { width: calc(var(--n) * 34px); max-width: 100%; }
-.pr-barres.grand { display: block; height: 96px; overflow: visible; }
-.pr-barres .guide { stroke: rgba(150, 180, 235, .14); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
-.pr-barres rect { fill: rgba(150, 180, 235, .3); transition: fill .2s; }
-.pr-barres rect.meilleur { fill: var(--turquoise); }
-.pr-barres rect.kill { fill: var(--or); }
-.pr-barres rect:hover { fill: var(--turquoise-vif); }
-.pr-barres.grand rect { fill: rgba(150, 180, 235, .26); }
-.pr-barres.grand rect.meilleur { fill: var(--turquoise); filter: drop-shadow(0 0 6px rgba(79, 217, 207, .55)); }
-.pr-barres.grand rect.kill { fill: var(--or); filter: drop-shadow(0 0 6px rgba(233, 199, 126, .55)); }
-.pr-graphe-jours { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-top: 6px; font-size: .68rem; color: var(--texte-3); white-space: nowrap; }
-.pr-graphe-jours span { padding-left: 2px; border-left: 1px solid var(--ligne-forte); }
 
 /* --- Un raid : son nom, sa taille, le compteur des boss tués */
 .pr-raid { padding: 22px 24px 18px; }
@@ -1448,12 +1427,9 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 
 /* --- Le tableau des boss */
 .pr-table { display: grid; }
-.pr-rangee { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 180px) 64px 180px; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 12px;
+.pr-rangee { display: grid; grid-template-columns: 44px minmax(0, 1fr) 190px; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 12px;
   transition: background-color .2s; }
 .pr-table > * + .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
-.pr-rangee.ouvrable { cursor: pointer; }
-.pr-rangee.ouvrable:hover, .pr-rangee.ouvert { background: var(--survol); }
-.pr-rangee.ouvrable:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: -2px; }
 .pr-entetes { padding-top: 0; padding-bottom: 6px; font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); }
 .pr-rangee-ic { line-height: 0; }
 .pr-ic { display: block; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
@@ -1470,9 +1446,14 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-stat b { font-weight: 600; font-variant-numeric: lining-nums tabular-nums; color: var(--texte); }
 .pr-stat.kill { background: rgba(233, 199, 126, .07); border-color: rgba(233, 199, 126, .3); }
 .pr-stat.kill b, .pr-stat.kill span { color: var(--or-pale); }
-.pr-col-barres { display: flex; align-items: flex-end; min-width: 0; overflow: hidden; }
-.pr-col-barres .pr-barres { max-width: 100%; }
-.pr-col-temps { font-size: .86rem; color: var(--texte-2); text-align: right; font-variant-numeric: tabular-nums; }
+/* chaque chiffre et chaque état mènent à leur page de Warcraft Logs */
+a.pr-stat { text-decoration: none; transition: border-color .2s, background-color .2s; }
+a.pr-stat:hover { background: rgba(79, 217, 207, .08); border-color: rgba(79, 217, 207, .45); }
+a.pr-stat.kill:hover { background: rgba(233, 199, 126, .12); border-color: rgba(233, 199, 126, .6); }
+a.pr-stat:focus-visible, a.pr-col-etat:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
+a.pr-col-etat { justify-self: start; color: inherit; text-decoration: none; border-radius: 999px; }
+a.pr-col-etat:hover .pr-tue { box-shadow: inset 1px 0 0 rgba(255, 240, 200, .35), inset 0 0 0 1px rgba(233, 199, 126, .4); }
+a.pr-col-etat:hover .pr-pct { color: #fff; }
 .pr-col-etat { display: flex; align-items: center; justify-content: flex-start; gap: 10px; font-size: .86rem; }
 /* Down : un médaillon d'or coché, « Down » en lettres d'or sur un ruban qui s'efface ; un reflet passe au survol de la ligne */
 .pr-tue { position: relative; display: inline-flex; align-items: center; gap: 9px; padding: 3px 18px 3px 3px; overflow: hidden; border-radius: 999px;
@@ -1490,7 +1471,7 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-jauge > span { display: block; height: 100%; background: linear-gradient(90deg, var(--turquoise-sombre), var(--turquoise)); border-radius: inherit; }
 .pr-pct { min-width: 58px; font-weight: 600; color: var(--turquoise-vif); text-align: right; font-variant-numeric: tabular-nums; }
 .pr-rien { color: var(--texte-3); }
-.pr-entetes .pr-col-etat, .pr-entetes .pr-col-temps { font-size: inherit; color: inherit; }
+.pr-entetes .pr-col-etat { font-size: inherit; color: inherit; }
 .pr-rangee.eclaire { animation: pr-eclaire 1.8s var(--doux); }
 @keyframes pr-eclaire { 0%, 35% { background: rgba(79, 217, 207, .14); } 100% { background: transparent; } }
 .pr-raid-pied { margin: 12px 4px 0; font-size: .84rem; text-align: right; }
@@ -1515,10 +1496,8 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-soiree:hover .pr-fleche { color: var(--turquoise-vif); transform: translate(2px, -2px); }
 
 @media (max-width: 900px) {
-  .pr-detail { padding-left: 14px; }
-  .pr-faits .gd-fait { flex: 1 1 calc(50% - 4px); }
   .pr-rangee { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; }
-  .pr-rangee .pr-col-barres, .pr-rangee .pr-col-temps, .pr-entetes { display: none; }
+  .pr-entetes { display: none; }
   .pr-mur { height: 160px; overflow-x: auto; scrollbar-width: none; }
   .pr-tranche { flex: 0 0 58px; }
   .pr-tranche-etat { font-size: .72rem; }
