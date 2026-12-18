@@ -1414,7 +1414,6 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-tranche-nom { max-width: 150px; font-size: .74rem; font-weight: 600; line-height: 1.2; color: var(--texte); text-align: center; opacity: 0; transform: translateY(4px);
   transition: opacity .3s, transform .3s var(--doux); }
 .pr-tranche-etat { font-size: .8rem; font-weight: 700; line-height: 1.2; color: var(--or-pale); font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
-.pr-tranche.encours .pr-tranche-etat { color: var(--turquoise-vif); }
 .pr-tranche:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) {
   .pr-mur:hover .pr-tranche { flex-grow: .8; }
@@ -1429,8 +1428,8 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-table { display: grid; }
 .pr-rangee { display: grid; grid-template-columns: 44px minmax(0, 1fr) 190px; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 12px;
   transition: background-color .2s; }
-.pr-table > * + .pr-rangee { box-shadow: inset 0 1px 0 var(--ligne); }
-.pr-entetes { padding-top: 0; padding-bottom: 6px; font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); }
+.pr-boss { border-radius: 12px; }
+.pr-boss + .pr-boss { box-shadow: inset 0 1px 0 var(--ligne); }
 .pr-rangee-ic { line-height: 0; }
 .pr-ic { display: block; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
 .pr-rangee.tue .pr-ic { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(233, 199, 126, .7), 0 0 14px -2px rgba(233, 199, 126, .45); }
@@ -1440,17 +1439,7 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .pr-rangee-nom { font-weight: 600; overflow-wrap: anywhere; }
 .pr-rangee.rien .pr-rangee-nom { color: var(--texte-3); font-weight: 500; }
 .pr-rangee-sous { font-size: .78rem; color: var(--texte-3); }
-.pr-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
-.pr-stat { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 8px; font-size: .72rem; line-height: 1.55; white-space: nowrap; color: var(--texte-3);
-  background: rgba(150, 180, 235, .05); border: 1px solid var(--ligne); border-radius: 6px; }
-.pr-stat b { font-weight: 600; font-variant-numeric: lining-nums tabular-nums; color: var(--texte); }
-.pr-stat.kill { background: rgba(233, 199, 126, .07); border-color: rgba(233, 199, 126, .3); }
-.pr-stat.kill b, .pr-stat.kill span { color: var(--or-pale); }
-/* chaque chiffre et chaque état mènent à leur page de Warcraft Logs */
-a.pr-stat { text-decoration: none; transition: border-color .2s, background-color .2s; }
-a.pr-stat:hover { background: rgba(79, 217, 207, .08); border-color: rgba(79, 217, 207, .45); }
-a.pr-stat.kill:hover { background: rgba(233, 199, 126, .12); border-color: rgba(233, 199, 126, .6); }
-a.pr-stat:focus-visible, a.pr-col-etat:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
+a.pr-col-etat:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
 a.pr-col-etat { justify-self: start; color: inherit; text-decoration: none; border-radius: 999px; }
 a.pr-col-etat:hover .pr-tue { box-shadow: inset 1px 0 0 rgba(255, 240, 200, .35), inset 0 0 0 1px rgba(233, 199, 126, .4); }
 a.pr-col-etat:hover .pr-pct { color: #fff; }
@@ -1467,16 +1456,88 @@ a.pr-col-etat:hover .pr-pct { color: #fff; }
 .pr-tue::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-110%);
   background: linear-gradient(105deg, transparent 35%, rgba(255, 246, 220, .38) 50%, transparent 65%); }
 .pr-rangee:hover .pr-tue::after { transform: translateX(110%); transition: transform .9s var(--doux); }
-.pr-jauge { width: 104px; height: 8px; overflow: hidden; background: rgba(150, 180, 235, .1); border-radius: 999px; }
-.pr-jauge > span { display: block; height: 100%; background: linear-gradient(90deg, var(--turquoise-sombre), var(--turquoise)); border-radius: inherit; }
-.pr-pct { min-width: 58px; font-weight: 600; color: var(--turquoise-vif); text-align: right; font-variant-numeric: tabular-nums; }
+/* Le meilleur pull d'un boss en progress : la jauge du chemin fait et la vie qui restait au boss, dans la couleur de rareté de Warcraft Logs */
+.pr-meilleur { display: grid; gap: 5px; }
+.pr-meilleur-l { font-size: .6rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--texte-3); }
+.pr-jauge { width: 104px; height: 6px; overflow: hidden; background: #303030; border-radius: 1px; }
+.pr-jauge > span { display: block; height: 100%; }
+.pr-pct { min-width: 58px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+a.pr-col-etat:hover .pr-meilleur-l { color: var(--texte); }
 .pr-rien { color: var(--texte-3); }
-.pr-entetes .pr-col-etat { font-size: inherit; color: inherit; }
-.pr-rangee.eclaire { animation: pr-eclaire 1.8s var(--doux); }
+.pr-boss.eclaire { animation: pr-eclaire 1.8s var(--doux); }
 @keyframes pr-eclaire { 0%, 35% { background: rgba(79, 217, 207, .14); } 100% { background: transparent; } }
-.pr-raid-pied { margin: 12px 4px 0; font-size: .84rem; text-align: right; }
-.pr-lien { color: var(--texte-2); }
-.pr-lien:hover { color: var(--turquoise-vif); }
+.pr-raid-pied { display: flex; justify-content: flex-end; margin: 14px 4px 0; }
+
+/* --- Les couleurs de Warcraft Logs (relevées sur leurs pages le 18/12) : kills en vert, wipes en saumon, la vie qui restait au boss en rareté */
+.wcl-kill { color: #80e666; }
+.wcl-wipe { color: #e68066; }
+.wcl-common { color: #9d9d9d; }
+.wcl-uncommon { color: #1eff00; }
+.wcl-rare { color: #0070ff; }
+.wcl-epic { color: #a335ee; }
+.wcl-legendary { color: #ff8000; }
+.wcl-common-bg { background: #cccccc; }
+.wcl-uncommon-bg { background: #1eff00; }
+.wcl-rare-bg { background: #0070ff; }
+.wcl-epic-bg { background: #a335ee; }
+.wcl-legendary-bg { background: #ff8000; }
+/* « 11 Pulls · 2 Kills · 9 Wipes » */
+.pr-compte { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; font-size: .8rem; color: var(--texte-3); }
+.pr-compte > span + span::before { content: "·"; margin-right: 5px; color: var(--texte-3); }
+.pr-compte b { font-weight: 700; color: var(--texte); font-variant-numeric: lining-nums tabular-nums; }
+.pr-compte .wcl-kill, .pr-compte .wcl-kill b { color: #80e666; }
+.pr-compte .wcl-wipe, .pr-compte .wcl-wipe b { color: #e68066; }
+.pr-raid-ligne .pr-compte { font-size: inherit; }
+
+/* --- Les pulls d'un boss, une tuile par pull comme dans les rapports de Warcraft Logs ; une tuile ouvre son combat */
+.pr-pulls { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 12px 68px; }
+.pr-pull { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr); width: 154px; overflow: hidden; color: #e68066; background: #141414;
+  border: 1px solid #303030; border-radius: 3px; font-family: Avenir, "Segoe UI", Arial, sans-serif; font-size: .8rem; line-height: 1.25; text-decoration: none;
+  transition: border-color .15s, background-color .15s, transform .15s; }
+.pr-pull:hover { text-decoration: none; background: #1e1e1e; border-color: #7a7a7a; transform: translateY(-1px); }
+.pr-pull:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 1px; }
+.pr-pull.kill { color: #80e666; }
+.pr-pull-etat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 2px 8px; color: #9d9d9d; background: #0d0d0d; }
+.pr-pull-etat b { font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pr-pull-etat small { font-size: .62rem; font-weight: 600; color: #b6b6b6; }
+.pr-pull-kill { font-size: .62rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #60d742; }
+.pr-pull-coche { width: 14px; height: 14px; }
+.pr-pull-coche circle { fill: #60d742; }
+.pr-pull-coche path { fill: none; stroke: #0d0d0d; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pr-pull-info { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 6px 8px 8px; white-space: nowrap; }
+.pr-pull-n b { font-weight: 700; }
+.pr-pull-date { font-size: .72rem; color: #b6b6b6; }
+.pr-pull-barre { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #303030; }
+.pr-pull-barre span { display: block; height: 2px; margin-top: 1px; }
+.pr-pull.plus { color: var(--texte-2); }
+.pr-pull.plus .pr-pull-etat { color: var(--texte); }
+.pr-pull.plus .pr-pull-info { font-size: .74rem; }
+
+/* --- La composition du dernier kill, comme sur la page de progression de Warcraft Logs : niveau d'objet moyen, tanks, heals et DPS */
+.pr-compo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 0 0 14px; padding: 10px 16px; background: #141414; border: 1px solid #303030;
+  border-radius: 4px; font-family: Avenir, "Segoe UI", Arial, sans-serif; }
+.pr-compo-tete { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; color: #e1e1e1; text-decoration: none; }
+.pr-compo-tete:hover { text-decoration: none; }
+.pr-compo-tete:hover b { color: var(--turquoise-vif); }
+.pr-compo-quoi { font-size: .6rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #9d9d9d; }
+.pr-compo-tete b { font-weight: 600; transition: color .15s; }
+.pr-compo-quand { font-size: .72rem; color: #9d9d9d; }
+.pr-ilvl { padding: 4px 8px; font-size: .95rem; font-weight: 600; line-height: 1; color: #e1e1e1; background: #303030; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.pr-compo-role { display: inline-flex; align-items: center; gap: 8px; }
+.pr-compo-titre { font-size: .86rem; color: #e1e1e1; }
+.pr-compo-ic { display: flex; flex-wrap: wrap; gap: 3px; }
+.pr-joueur { line-height: 0; border-radius: 50%; }
+.pr-joueur img { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .85); transition: transform .15s, box-shadow .15s; }
+a.pr-joueur:hover img { transform: scale(1.15); box-shadow: 0 0 0 2px var(--turquoise-vif); }
+a.pr-joueur:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
+
+/* --- Les boutons vers Warcraft Logs : leur logo, le libellé, la flèche */
+.pr-btn-wcl { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; font-size: .84rem; font-weight: 600; color: var(--texte);
+  background: rgba(8, 12, 20, .55); border: 1px solid var(--ligne-forte); border-radius: 999px; text-decoration: none; transition: border-color .2s, background-color .2s; }
+.pr-btn-wcl:hover { text-decoration: none; background: rgba(79, 217, 207, .08); border-color: rgba(79, 217, 207, .55); }
+.pr-btn-wcl:focus-visible { outline: 2px solid var(--turquoise-vif); outline-offset: 2px; }
+.pr-logo-wcl { width: 18px; height: 18px; flex: none; }
+.pr-btn-wcl:hover .pr-fleche { color: var(--turquoise-vif); transform: translate(2px, -2px); }
 
 /* --- Les dernières soirées : un calendrier, le rapport, les boss du soir */
 .pr-soirees { display: grid; gap: 2px; }
@@ -1488,7 +1549,9 @@ a.pr-col-etat:hover .pr-pct { color: #fff; }
 .pr-cal b { font-family: var(--font-title); font-size: 1.45rem; font-weight: 700; color: var(--ivoire); }
 .pr-soiree-id { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
 .pr-soiree-titre { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.pr-soiree-sous { font-size: .78rem; color: var(--texte-3); }
+.pr-soiree-sous { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: .78rem; color: var(--texte-3); }
+.pr-soiree-sous > * + *::before { content: "·"; margin-right: 6px; color: var(--texte-3); }
+.pr-soiree-sous .pr-compte { font-size: inherit; }
 .pr-soiree-boss { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
 .pr-mini .pr-ic { width: 30px; height: 30px; border-radius: 7px; filter: grayscale(.85) brightness(.6); }
 .pr-mini.tue .pr-ic { filter: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(233, 199, 126, .75); }
@@ -1497,7 +1560,7 @@ a.pr-col-etat:hover .pr-pct { color: #fff; }
 
 @media (max-width: 900px) {
   .pr-rangee { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; }
-  .pr-entetes { display: none; }
+  .pr-pulls { padding-left: 62px; }
   .pr-mur { height: 160px; overflow-x: auto; scrollbar-width: none; }
   .pr-tranche { flex: 0 0 58px; }
   .pr-tranche-etat { font-size: .72rem; }
@@ -1511,14 +1574,19 @@ a.pr-col-etat:hover .pr-pct { color: #fff; }
   .pr-score-n b { font-size: 2.8rem; }
   .pr-segments { width: 100%; }
   .pr-rangee { gap: 10px; padding: 8px 4px; }
-  .pr-jauge { display: none; }
+  .pr-meilleur { display: none; }
+  .pr-pulls { padding: 0 4px 12px; }
+  .pr-pull { flex: 0 1 calc(50% - 3px); width: auto; min-width: 0; }
+  .pr-compo { gap: 10px 16px; padding: 10px 12px; }
   .pr-col-etat { flex-direction: column; align-items: flex-end; gap: 3px; }
   .pr-pct { min-width: 0; }
   .pr-soiree { grid-template-columns: 46px minmax(0, 1fr) 14px; gap: 10px; }
   .pr-soiree-boss { grid-column: 2 / 3; grid-row: 2; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pr-direct, .pr-rangee.eclaire { animation: none; }
+  .pr-direct, .pr-boss.eclaire { animation: none; }
+  .pr-pull, .pr-joueur img { transition: none; }
+  .pr-pull:hover, a.pr-joueur:hover img { transform: none; }
   .pr-rangee:hover .pr-tue::after { transition: none; }
   .pr-tranche, .pr-tranche img, .pr-tranche-nom { transition: none; }
 }
