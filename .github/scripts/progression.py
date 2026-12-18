@@ -3,12 +3,13 @@ Lancé par GitHub Actions avec le robot des Membres (.github/workflows/membres.y
 secrets du dépôt WCL_ID et WCL_SECRET (créés par Melvin sur Warcraft Logs, 16/12) : sans eux, le script ne fait rien.
 Écrit data/progression.json, et seulement quand quelque chose a changé :
   { maj, site, guilde { id, nom, serveur, region }, rangs { <zone>: { <taille>: { monde, region, serveur } } },
-    rapports: [ { code, titre, par, debut, fin, zone, combats: [ [combat, rencontre, taille, difficulté, tué 1|0, pourcentage, début, fin, phase] ],
+    rapports: [ { code, titre, par, equipe?, debut, fin, zone, combats: [ [combat, rencontre, taille, difficulté, tué 1|0, pourcentage, début, fin, phase] ],
                   compo: { <combat>: { i: niveau d'objet moyen, t | h | d: [ [nom, icône « Classe-Spé », niveau d'objet] ] } } } ] }
   (heures en millisecondes UNIX ; un combat = un essai sur un boss, les monstres entre deux boss n'y sont pas ; compo = les tanks, soigneurs et
   dps des kills et du dernier pull de chaque boss, comme la composition de la page de progression de Warcraft Logs : playerDetails).
 Un rapport déjà lu ne se relit que si sa fin a bougé (journal envoyé en direct pendant la soirée). Les noms français des boss et des raids sont
-dans site.json > progression, la page les pose. Python standard, aucune dépendance."""
+dans site.json > progression, la page les pose. equipe = l'équipe de raid du rapport sur Warcraft Logs (guildTag, « raid teams » sur le site ; 18/12,
+Melvin : deux groupes de raid 10 le même soir), relue à chaque passage : elle peut se poser après l'envoi. Python standard, aucune dépendance."""
 import base64
 import json
 import os
@@ -128,7 +129,7 @@ def lire_ancien():
 
 def liste_rapports(api, jt, gid):
     q = ("query($g: Int, $p: Int) { reportData { reports(guildID: $g, limit: 100, page: $p) { has_more_pages "
-         "data { code title startTime endTime owner { name } zone { id } } } } }")
+         "data { code title startTime endTime owner { name } guildTag { id name } zone { id } } } } }")
     L, page = [], 1
     while page <= PAGES_MAX:
         r = (requete(api, jt, q, {"g": gid, "p": page}).get("reportData") or {}).get("reports") or {}
@@ -246,6 +247,9 @@ def main():
                     print(f"  composition de {c} : {e}")
             if compo is not None:
                 entree["compo"] = compo
+            equipe = str((r.get("guildTag") or {}).get("name") or "").strip()
+            if equipe:
+                entree["equipe"] = equipe[:40]
             rapports.append(entree)
         zones = {}
         for r in rapports:
