@@ -1771,6 +1771,8 @@
   // 17/12 (Melvin : « limiter la liste aux 4 derniers logs », comme les dernières nouveautés des métiers) : jamais une liste sans fin
   const LOGS_MAX = 4;
   const fJourCourt = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric", month: "short" });
+  const fJourNum = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "2-digit", month: "2-digit" });   // 13/12, sous les barres
+  const rangTry = (n) => (n === 1 ? "1er" : `${n}e`);
   const fSemaine = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, weekday: "short" });
   const fMois = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, month: "short" });
   const fNumJour = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric" });
@@ -1844,7 +1846,7 @@
       const tous = boss.flatMap((x) => x.E);
       // le boss en prog de ce raid : le dernier pull sur un boss pas encore down
       const prog = boss.filter((x) => !x.kill && x.dernier).reduce((m, x) => (!m || x.dernier.debut > m.dernier.debut ? x : m), null);
-      L.push({ ...v, boss, prog, tues: boss.filter((x) => x.kill).length, total: boss.length, essaisTotal: tous.length,
+      L.push({ ...v, boss, prog, tues: boss.filter((x) => x.kill).length, total: boss.length, essaisTotal: tous.length, killsTotal: tous.filter((e) => e.kill).length,
         temps: tous.reduce((s, e) => s + (e.fin - e.debut), 0), dernier: tous.reduce((m, e) => Math.max(m, e.debut), 0) });
     }
     const ordre = (v) => CFG.progression.raids.indexOf(v.raid);
@@ -1901,15 +1903,15 @@
     const L = [];
     E.forEach((e, i) => { const j = fJour.format(new Date(e.debut)); if (!L.length || L[L.length - 1].j !== j) L.push({ j, i, d: new Date(e.debut) }); });
     return h("div", { class: "pr-graphe-jours", style: { "--n": String(E.length) } },
-      L.map((x) => h("span", { style: { gridColumn: `${x.i + 1} / span 1` } }, fJourCourt.format(x.d))));
+      L.map((x) => h("span", { style: { gridColumn: `${x.i + 1} / span 1` } }, fJourNum.format(x.d))));
   }
 
   // Le détail d'un boss, sous sa ligne : ses chiffres et tous ses pulls (comme le graphique de progression de Warcraft Logs)
   function detailBoss(x) {
     const fait = (t, val, cls) => h("div", { class: `gd-fait${cls ? ` ${cls}` : ""}` }, h("dt", {}, t), h("dd", {}, val));
     const faits = x.kill
-      ? [fait("First kill", `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`, "or"), fait("Down au pull", String(x.essais)),
-        fait("Kill en", chrono(x.kill.fin - x.kill.debut)), x.kills > 1 ? fait("Kills", String(x.kills)) : null]
+      ? [fait("First kill", `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`, "or"), fait("Down au", `${rangTry(x.essais)} try`),
+        fait("Kill en", chrono(x.kill.fin - x.kill.debut)), fait("Pulls", String(x.E.length)), fait("Kills", String(x.kills))]
       : [fait("Meilleur pull", x.meilleur ? pourcent(x.meilleur.pct) : "—", "or"), fait("Pulls", String(x.E.length)),
         fait("Temps de combat", dureeCombat(x.temps)), fait("Dernier pull", majuscule(quandCourt(x.dernier.debut)))];
     return [h("dl", { class: "gd-faits pr-faits" }, faits),
@@ -1961,7 +1963,7 @@
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
           x === v.prog ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En prog") : null),
-          h("span", { class: "pr-rangee-sous" }, x.kill ? [`down au ${x.essais === 1 ? "1er" : `${x.essais}e`} pull`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
+          h("span", { class: "pr-rangee-sous" }, x.kill ? [`down au ${rangTry(x.essais)} try`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
             : x.E.length ? `${pl(x.E.length, "pull")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore pull")),
         h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
         h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au first kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
@@ -1978,7 +1980,7 @@
       h("header", { class: "pr-raid-tete" },
         h("div", { class: "pr-raid-id" }, h("h2", {}, v.raid.nom),
           h("p", { class: "pr-raid-ligne" }, nomVersion(v) ? h("span", { class: "pr-badge" }, nomVersion(v)) : null,
-            v.essaisTotal ? h("span", {}, `${pl(v.essaisTotal, "pull")} · ${dureeCombat(v.temps)} de combat`) : h("span", {}, "Pas encore de log"),
+            v.essaisTotal ? h("span", {}, [pl(v.essaisTotal, "pull"), v.killsTotal ? pl(v.killsTotal, "kill") : null].filter(Boolean).join(" · ")) : h("span", {}, "Pas encore de log"),
             rangs.map(([t, n]) => h("span", { class: "pr-rang" }, `${t} `, h("b", {}, rangFr(nombre(n))))))),
         h("div", { class: "pr-score", role: "img", "aria-label": `${v.tues} boss down sur ${v.total}` },
           h("span", { class: "pr-score-n" }, h("b", {}, String(v.tues)), h("span", {}, `/${v.total}`)),
