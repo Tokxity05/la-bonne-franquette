@@ -1904,13 +1904,34 @@
       h("span", { class: "pr-pull-info" }, h("span", { class: "pr-pull-n" }, h("b", {}, String(n)), ` (${duree})`), h("span", { class: "pr-pull-date" }, jourHeure(e.debut))),
       e.kill || e.pct == null ? null : h("span", { class: "pr-pull-barre", "aria-hidden": "true" }, h("span", { class: `wcl-${r}-bg`, style: { width: `${Math.max(1, 100 - e.pct)}%` } })));
   }
-  // Les pulls d'un boss en tuiles, les plus récents au-delà de TUILES_MAX (les autres comptés, la progression du raid sur Warcraft Logs)
-  function tuilesPulls(x, progressionWcl) {
-    const debut = Math.max(0, x.E.length - TUILES_MAX + (x.E.length > TUILES_MAX ? 1 : 0));
+  // Des pulls en tuiles ([{ e, n }]), les plus récents au-delà de TUILES_MAX ; les autres comptés, vers « avant » (la progression du raid
+  // sur Warcraft Logs, sinon le rapport du premier caché)
+  function tuilesPulls(L, avant) {
+    const debut = Math.max(0, L.length - TUILES_MAX + (L.length > TUILES_MAX ? 1 : 0));
     return h("div", { class: "pr-pulls" },
-      debut ? h("a", { class: "pr-pull plus", href: progressionWcl || fight(x.E[0]), target: "_blank", rel: "noopener", title: "Les pulls d'avant sur Warcraft Logs" },
+      debut ? h("a", { class: "pr-pull plus", href: avant || lienWcl(`/reports/${encodeURIComponent(L[0].e.rap.code)}`), target: "_blank", rel: "noopener",
+        title: "Les pulls d'avant sur Warcraft Logs" },
         h("span", { class: "pr-pull-etat" }, h("b", {}, `+${debut}`)), h("span", { class: "pr-pull-info" }, h("span", {}, "Pulls d'avant"))) : null,
-      x.E.slice(debut).map((e, k) => tuilePull(e, debut + k + 1)));
+      L.slice(debut).map(({ e, n }) => tuilePull(e, n)));
+  }
+
+  // Les soirées de raid (Melvin, 18/12 : « le jour où il y aura 150 pulls ») : les pulls d'une même nuit, heure de Paris, jusqu'à 6 h du matin
+  const fCleJour = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+  const DECALAGE_SOIR = 6 * 3600 * 1000;
+  const soirDe = (ms) => fCleJour.format(new Date(ms - DECALAGE_SOIR));
+  // la soirée choisie par carte de raid (v.cle) : une clé AAAA-MM-JJ, ou "" pour toutes ; la dernière soirée d'office
+  const soirChoisi = new Map();
+  function soireesDe(v) {
+    const M = new Map();
+    for (const x of v.boss) for (const e of x.E) {
+      const k = soirDe(e.debut);
+      if (!M.has(k)) M.set(k, { cle: k, debut: e.debut, pulls: 0, kills: 0, downs: 0 });
+      const s = M.get(k);
+      s.debut = Math.min(s.debut, e.debut); s.pulls++;
+      if (e.kill) s.kills++;
+      if (x.kill === e) s.downs++;
+    }
+    return [...M.values()].sort((a, b) => a.debut - b.debut);
   }
 
   // La composition d'un combat, comme sur la page de progression de Warcraft Logs : niveau d'objet moyen, puis tanks, heals et DPS en icônes de spé ;
@@ -1923,14 +1944,16 @@
     Affliction: "Affliction", Demonology: "Démonologie", Destruction: "Destruction", Balance: "Équilibre", Feral: "Farouche", Guardian: "Gardien" };
   const nomSpeWcl = (ic) => { const [c, s] = String(ic || "").split("-"); return [CLASSES_WCL[c] || c || null, s ? SPES_WCL[s] || s : null].filter(Boolean).join(" "); };
   const compoDu = (e) => (e && e.rap && e.rap.compo && typeof e.rap.compo === "object" ? e.rap.compo[String(e.combat)] || null : null);
-  // le dernier kill du raid qui a sa composition, sinon le dernier pull
-  function compoDe(v) {
-    const avec = v.boss.flatMap((x) => x.E.map((e) => ({ x, e, c: compoDu(e) }))).filter((o) => o.c);
+  // le dernier kill du raid qui a sa composition, sinon le dernier pull ; ceux de la soirée choisie d'abord
+  function compoDe(v, soir) {
+    const tous = v.boss.flatMap((x) => x.E.map((e) => ({ x, e, c: compoDu(e) }))).filter((o) => o.c);
+    const duSoir = soir ? tous.filter((o) => soirDe(o.e.debut) === soir) : [];
+    const avec = duSoir.length ? duSoir : tous;
     const kills = avec.filter((o) => o.e.kill);
     return (kills.length ? kills : avec).reduce((m, o) => (!m || o.e.debut > m.e.debut ? o : m), null);
   }
-  function blocCompo(v) {
-    const o = compoDe(v);
+  function blocCompo(v, soir) {
+    const o = compoDe(v, soir);
     if (!o) return null;
     const roster = new Map();
     for (const p of listeRoster()) { roster.set(plat(`${p.nom} ${p.surnom || ""}`.trim()), p); if (!roster.has(plat(p.nom))) roster.set(plat(p.nom), p); }
@@ -1973,7 +1996,22 @@
       h("span", { class: "pr-tranche-bas" }, h("span", { class: "pr-tranche-nom" }, x.b.nom),
         x.kill ? h("span", { class: "pr-tranche-etat" }, "✓")
           : x.meilleur ? h("span", { class: `pr-tranche-etat wcl-${rarete(x.meilleur.pct)}` }, pourcent(x.meilleur.pct)) : null))));
+    // Les soirées : une pastille par soirée (jour et date, une coche d'or quand un boss y est tombé pour la première fois), puis « Toutes » ;
+    // une seule soirée : pas de rangée
+    const soirees = soireesDe(v);
+    if (!soirChoisi.has(v.cle) || (soirChoisi.get(v.cle) && !soirees.some((s) => s.cle === soirChoisi.get(v.cle))))
+      soirChoisi.set(v.cle, soirees.length > 1 ? soirees[soirees.length - 1].cle : "");
+    const soir = () => (soirees.length > 1 ? soirChoisi.get(v.cle) : "");
+    // les tuiles d'un boss : ses pulls de la soirée, numérotés sur toute la prog ; down une soirée d'avant (en farm) : ses kills seulement
+    const pullsDu = (x) => {
+      const s = soir();
+      const L = x.E.map((e, i) => ({ e, n: i + 1 }));
+      if (!s) return L;
+      const ici = L.filter((o) => soirDe(o.e.debut) === s);
+      return x.kill && soirDe(x.kill.debut) < s ? ici.filter((o) => o.e.kill) : ici;
+    };
     const bloc = (x) => {
+      const L = pullsDu(x);
       const droite = x.kill
         ? h("a", { class: "pr-col-etat", href: fight(x.kill), target: "_blank", rel: "noopener", title: `First Kill · ${jourHeure(x.kill.debut)} · ${chrono(x.kill.fin - x.kill.debut)}\nOuvrir sur Warcraft Logs` }, badgeDown())
         : x.meilleur ? h("a", { class: "pr-col-etat", href: fight(x.meilleur), target: "_blank", rel: "noopener", title: `Meilleur Pull · ${jourHeure(x.meilleur.debut)}\nOuvrir sur Warcraft Logs` },
@@ -1983,15 +2021,40 @@
           : h("div", { class: "pr-col-etat" }, h("span", { class: "pr-rien" }, "—"));
       const c = compoDu(x.kill || x.dernier);
       const il = c && typeof c.i === "number" ? h("span", { title: "Niveau d'objet moyen" }, "iLvl ", h("b", {}, c.i.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }))) : null;
-      return h("div", { class: `pr-boss ${etat(x)}`, id: `pr-b-${v.raid.id}-${x.b.id}` },
+      return h("div", { class: `pr-boss ${etat(x)}${x.E.length && !L.length ? " absent" : ""}`, id: `pr-b-${v.raid.id}-${x.b.id}` },
         h("div", { class: `pr-rangee ${etat(x)}` },
           h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
           h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
             !x.kill && x.E.length ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
             x.E.length ? compteurs(x.E.length, x.kills, il) : h("span", { class: "pr-rangee-sous" }, "Pas encore pull")),
           droite),
-        x.E.length ? tuilesPulls(x, progressionWcl) : null);
+        L.length ? tuilesPulls(L, soir() ? null : progressionWcl) : null);
     };
+    const corps = h("div", { class: "pr-corps" });
+    const dessinerCorps = () => fill(corps, blocCompo(v, soir()), h("div", { class: "pr-table" }, v.boss.map(bloc)));
+    dessinerCorps();
+    let rangeeSoirs = null;
+    if (soirees.length > 1) {
+      const pastille = (cle, contenu, titre) => h("button", { type: "button", class: `gd-pastille pr-soir${soir() === cle ? " actif" : ""}`, "aria-pressed": String(soir() === cle),
+        "data-soir": cle, title: titre,
+        onclick() {
+          if (soir() === cle) return;
+          soirChoisi.set(v.cle, cle);
+          for (const b of rangeeSoirs.querySelectorAll(".pr-soir")) { const oui = b.dataset.soir === cle; b.classList.toggle("actif", oui); b.setAttribute("aria-pressed", String(oui)); }
+          dessinerCorps();
+        } }, contenu);
+      const pl = (n, mot) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
+      const defile = h("div", { class: "pr-soirs-defile" }, soirees.map((s) => {
+        const d = new Date(s.debut - DECALAGE_SOIR);
+        const jour = fSemaine.format(d), date = fJourNum.format(d);
+        return pastille(s.cle, [h("span", { class: "pr-soir-j" }, jour), h("b", {}, date), s.downs ? svgCoche("pr-soir-down") : null],
+          [`${jour} ${date}`, pl(s.pulls, "Pull"), s.kills ? pl(s.kills, "Kill") : null, s.downs ? `${s.downs} Down` : null].filter(Boolean).join(" · "));
+      }));
+      rangeeSoirs = h("div", { class: "pr-soirs", role: "group", "aria-label": "Soirées" }, defile,
+        pastille("", h("b", {}, "Toutes"), `${pl(soirees.length, "soirée")} · ${pl(v.essaisTotal, "Pull")}`));
+      // la soirée choisie en vue, la plus récente au bout à droite
+      requestAnimationFrame(() => { const a = defile.querySelector(".actif"); defile.scrollLeft = a ? a.offsetLeft + a.offsetWidth - defile.clientWidth + 2 : defile.scrollWidth; });
+    }
     return h("section", { class: "frame pr-raid", id: `pr-raid-${v.raid.id}` },
       h("header", { class: "pr-raid-tete" },
         h("div", { class: "pr-raid-id" }, h("h2", {}, v.raid.nom),
@@ -2002,8 +2065,8 @@
           h("span", { class: "pr-score-n" }, h("b", {}, String(v.tues)), h("span", {}, `/${v.total}`)),
           h("span", { class: "pr-segments", style: { "--n": String(v.total) } }, v.boss.map((x) => h("span", { class: etat(x) }))))),
       mur,
-      blocCompo(v),
-      h("div", { class: "pr-table" }, v.boss.map(bloc)),
+      rangeeSoirs,
+      corps,
       progressionWcl && v.essaisTotal ? h("p", { class: "pr-raid-pied" }, boutonWcl(progressionWcl, "La progression sur Warcraft Logs")) : null);
   }
 
