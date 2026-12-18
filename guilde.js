@@ -1962,7 +1962,7 @@
         onkeydown: ouvrable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(x); } } : null },
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
-          x === v.prog ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En prog") : null),
+          x === v.prog ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
           h("span", { class: "pr-rangee-sous" }, x.kill ? [`down au ${rangTry(x.essais)} try`, x.kills > 1 ? ` · ${x.kills} kills` : null, ` · kill en ${chrono(x.kill.fin - x.kill.debut)}`]
             : x.E.length ? `${pl(x.E.length, "pull")} · dernier ${quandCourt(x.dernier.debut)}` : "Pas encore pull")),
         h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
