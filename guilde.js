@@ -1771,7 +1771,6 @@
   // 17/12 (Melvin : « limiter la liste aux 4 derniers logs », comme les dernières nouveautés des métiers) : jamais une liste sans fin
   const LOGS_MAX = 4;
   const fJourCourt = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric", month: "short" });
-  const fJourNum = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "2-digit", month: "2-digit" });   // 13/12, sous les barres
   const fSemaine = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, weekday: "short" });
   const fMois = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, month: "short" });
   const fNumJour = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric" });
@@ -1859,71 +1858,16 @@
   const externe = (href, cls, ...contenu) => h("a", { class: cls, href, target: "_blank", rel: "noopener" }, contenu);
 
   // Les essais d'un boss en barres : la hauteur dit le chemin fait (100 % moins la vie qui restait au boss), un kill monte jusqu'en haut, en or
-  function barresEssais(E, { grand = false } = {}) {
-    if (!E.length) return null;
-    const n = E.length, l = grand ? 18 : 5, ecart = grand ? 8 : 2, haut = grand ? 96 : 22;
-    const larg = n * (l + ecart);   // une case égale par essai : les jours posés dessous tombent juste
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", `0 0 ${larg} ${haut}`);
-    svg.setAttribute("class", `pr-barres${grand ? " grand" : ""}`);
-    svg.setAttribute("preserveAspectRatio", "none");
-    if (grand) svg.style.setProperty("--n", String(n));
-    // beaucoup de pulls : les barres s'affinent, aucune ne sort du cadre (les dernières sont les plus utiles)
-    else { svg.setAttribute("height", String(haut)); svg.style.width = `${larg}px`; svg.style.maxWidth = "100%"; }
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${pl(n, "pull")}`);
-    if (grand) for (const y of [0, haut / 2]) {
-      const g = document.createElementNS(NS, "line");
-      g.setAttribute("x1", "0"); g.setAttribute("x2", String(larg)); g.setAttribute("y1", String(y + .5)); g.setAttribute("y2", String(y + .5));
-      g.setAttribute("class", "guide");
-      svg.append(g);
-    }
-    const meilleur = E.filter((e) => !e.kill && e.pct != null).reduce((m, e) => (!m || e.pct < m.pct ? e : m), null);
-    E.forEach((e, i) => {
-      const fait = e.kill ? 100 : e.pct == null ? 0 : Math.max(2, 100 - e.pct);
-      const y = Math.round(haut - (fait / 100) * haut);
-      const r = document.createElementNS(NS, "rect");
-      r.setAttribute("x", String(i * (l + ecart) + ecart / 2));
-      r.setAttribute("y", String(y));
-      r.setAttribute("width", String(l));
-      r.setAttribute("height", String(haut - y));
-      r.setAttribute("rx", grand ? "3" : "1");
-      r.setAttribute("class", e.kill ? "kill" : e === meilleur ? "meilleur" : "");
-      const t = document.createElementNS(NS, "title");
-      t.textContent = `Pull ${i + 1} · ${e.kill ? "down" : e.pct != null ? `boss à ${pourcent(e.pct)}` : "—"} · ${chrono(e.fin - e.debut)} · ${fJourCourt.format(new Date(e.debut))} ${fHeure.format(new Date(e.debut))}`;
-      r.append(t);
-      svg.append(r);
-    });
-    return svg;
-  }
-  // Sous le grand graphique : le jour de chaque soirée, posé sous son premier essai
-  function soireesSous(E) {
-    const L = [];
-    E.forEach((e, i) => { const j = fJour.format(new Date(e.debut)); if (!L.length || L[L.length - 1].j !== j) L.push({ j, i, d: new Date(e.debut) }); });
-    return h("div", { class: "pr-graphe-jours", style: { "--n": String(E.length) } },
-      L.map((x) => h("span", { style: { gridColumn: `${x.i + 1} / span 1` } }, fJourNum.format(x.d))));
-  }
+  // un lien vers Warcraft Logs (nouvel onglet) avec sa bulle ; sans adresse, le même contenu sans lien
+  const externeTitre = (href, cls, titre, ...contenu) => (href
+    ? h("a", { class: cls, href, target: "_blank", rel: "noopener", title: titre ? `${titre} sur Warcraft Logs` : "Sur Warcraft Logs" }, contenu)
+    : h("span", { class: cls }, contenu));
+  // Une pastille de chiffre sous le nom d'un boss : « 2 pulls », « 2 kills » (en or), « kill en 3:49 », chacune vers sa page de Warcraft Logs
+  const stat = (val, apres, { avant = null, cls = "", href = null, titre = null } = {}) =>
+    externeTitre(href, `pr-stat${cls ? ` ${cls}` : ""}`, titre, avant ? h("span", {}, avant) : null, h("b", {}, String(val)), apres ? h("span", {}, apres) : null);
 
-  // Le détail d'un boss, sous sa ligne : ses chiffres et tous ses pulls (comme le graphique de progression de Warcraft Logs)
-  function detailBoss(x) {
-    const fait = (t, val, cls) => h("div", { class: `gd-fait${cls ? ` ${cls}` : ""}` }, h("dt", {}, t), h("dd", {}, val));
-    const faits = x.kill
-      ? [fait("First kill", `${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}`, "or"), fait("Kill en", chrono(x.kill.fin - x.kill.debut)),
-        fait("Pulls", String(x.E.length)), fait("Kills", String(x.kills)), fait("Wipes", String(x.E.length - x.kills))]
-      : [fait("Meilleur pull", x.meilleur ? pourcent(x.meilleur.pct) : "—", "or"), fait("Pulls", String(x.E.length)),
-        fait("Temps de combat", dureeCombat(x.temps)), fait("Dernier pull", majuscule(quandCourt(x.dernier.debut)))];
-    return [h("dl", { class: "gd-faits pr-faits" }, faits),
-      h("div", { class: "pr-graphe" }, h("div", { class: "pr-graphe-axe", "aria-hidden": "true" }, h("span", {}, "Kill"), h("span", {}, "50\u202f%"), h("span", {}, "100\u202f%")),
-        h("div", { class: "pr-graphe-zone" }, barresEssais(x.E, { grand: true }), soireesSous(x.E)))];
-  }
-
-  // Une pastille de chiffre sous le nom d'un boss : « 2 pulls », « 2 kills » (en or), « kill en 3:49 »
-  const stat = (val, apres, { avant = null, cls = "" } = {}) => h("span", { class: `pr-stat${cls ? ` ${cls}` : ""}` },
-    avant ? h("span", {}, avant) : null, h("b", {}, String(val)), apres ? h("span", {}, apres) : null);
-
-  // Le boss tombé : un médaillon d'or coché et « Down » en lettres d'or ; la date du first kill au survol
-  function badgeDown(x) {
+  // Le boss tombé : un médaillon d'or coché et « Down » en lettres d'or
+  function badgeDown() {
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("class", "pr-tue-ic"); svg.setAttribute("aria-hidden", "true");
@@ -1932,8 +1876,7 @@
     const coche = document.createElementNS(NS, "path");
     coche.setAttribute("d", "M6 10.3l2.6 2.6 5.4-5.8");
     svg.append(rond, coche);
-    return h("span", { class: "pr-tue", title: `First kill : ${fJourCourt.format(new Date(x.kill.debut))} · ${fHeure.format(new Date(x.kill.debut))}` },
-      svg, h("span", {}, "Down"));
+    return h("span", { class: "pr-tue" }, svg, h("span", {}, "Down"));
   }
 
   function carteRaid(v) {
@@ -1941,22 +1884,11 @@
     const rg = PR.rangs && PR.rangs[String(zoneWcl)] ? PR.rangs[String(zoneWcl)][String(v.taille)] : null;
     const region = PR.guilde && PR.guilde.region === "EU" ? "Europe" : "Région";
     const rangs = rg ? [["Monde", rg.monde], [region, rg.region], ["Royaume", rg.serveur]].filter(([, n]) => nombre(n)) : [];
-    const lignes = new Map();
-    let ouverte = null;
-    const ouvrir = (x, garder) => {
-      const L = lignes.get(x);
-      if (!L) return;
-      if (ouverte && ouverte !== L) { ouverte.detail.hidden = true; ouverte.ligne.classList.remove("ouvert"); ouverte.ligne.setAttribute("aria-expanded", "false"); }
-      const fermer = ouverte === L && !garder;
-      if (!fermer && !L.detail.firstChild) fill(L.detail, detailBoss(x));
-      L.detail.hidden = fermer;
-      L.ligne.classList.toggle("ouvert", !fermer);
-      L.ligne.setAttribute("aria-expanded", String(!fermer));
-      ouverte = fermer ? null : L;
-    };
+    // chaque chiffre mène à sa page de Warcraft Logs : un pull dans son rapport, les pulls à la page de progression du raid
+    // (« Analyser tous les combats » d'un boss est réservé aux abonnés de Warcraft Logs, la progression n'a pas d'ancre par boss)
+    const fight = (e) => lienWcl(`/reports/${encodeURIComponent(e.rap.code)}?fight=${e.combat}`);
+    const progressionWcl = lienGuildeWcl(zoneWcl);
     const versRangee = (x) => () => {
-      const L = lignes.get(x);
-      if (L) ouvrir(x, true);
       const el = document.getElementById(`pr-b-${v.raid.id}-${x.b.id}`);
       if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.remove("eclaire"); void el.offsetWidth; el.classList.add("eclaire"); }
     };
@@ -1967,35 +1899,27 @@
       h("span", { class: "pr-tranche-bas" }, h("span", { class: "pr-tranche-nom" }, x.b.nom),
         x.kill ? h("span", { class: "pr-tranche-etat" }, "✓") : x.meilleur ? h("span", { class: "pr-tranche-etat" }, pourcent(x.meilleur.pct)) : null))));
     const rangee = (x) => {
+      const jour = (e) => `${fJourCourt.format(new Date(e.debut))} · ${fHeure.format(new Date(e.debut))}`;
       const droite = x.kill
-        ? h("div", { class: "pr-col-etat" }, badgeDown(x))
-        : x.meilleur ? h("div", { class: "pr-col-etat" }, h("span", { class: "pr-jauge", title: `Meilleur pull : boss à ${pourcent(x.meilleur.pct)}` },
-          h("span", { style: { width: `${Math.max(2, 100 - x.meilleur.pct)}%` } })), h("span", { class: "pr-pct" }, pourcent(x.meilleur.pct)))
+        ? externeTitre(fight(x.kill), "pr-col-etat", `First kill · ${jour(x.kill)}`, badgeDown())
+        : x.meilleur ? externeTitre(fight(x.meilleur), "pr-col-etat", `Meilleur pull · ${jour(x.meilleur)}`,
+          h("span", { class: "pr-jauge" }, h("span", { style: { width: `${Math.max(2, 100 - x.meilleur.pct)}%` } })), h("span", { class: "pr-pct" }, pourcent(x.meilleur.pct)))
           : h("div", { class: "pr-col-etat" }, h("span", { class: "pr-rien" }, "—"));
-      const ouvrable = x.E.length > 0;
-      const ligne = h("div", { class: `pr-rangee ${etat(x)}${ouvrable ? " ouvrable" : ""}`, id: `pr-b-${v.raid.id}-${x.b.id}`,
-        role: ouvrable ? "button" : null, tabindex: ouvrable ? "0" : null, "aria-expanded": ouvrable ? "false" : null,
-        onclick: ouvrable ? () => ouvrir(x) : null,
-        onkeydown: ouvrable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(x); } } : null },
+      const dernierKill = x.kill ? x.E.filter((e) => e.kill).pop() : null;
+      return h("div", { class: `pr-rangee ${etat(x)}`, id: `pr-b-${v.raid.id}-${x.b.id}` },
         h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
         h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
           !x.kill && x.E.length ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
           x.E.length ? h("span", { class: "pr-stats" }, x.kill
-            ? [stat(x.E.length, x.E.length > 1 ? "pulls" : "pull"), stat(x.kills, x.kills > 1 ? "kills" : "kill", { cls: "kill" }),
-              stat(chrono(x.kill.fin - x.kill.debut), null, { avant: "kill en" })]
-            : [stat(x.E.length, x.E.length > 1 ? "pulls" : "pull"), stat(quandCourt(x.dernier.debut), null, { avant: "dernier" })])
+            ? [stat(x.E.length, x.E.length > 1 ? "pulls" : "pull", { href: progressionWcl, titre: "La progression" }),
+              stat(x.kills, x.kills > 1 ? "kills" : "kill", { cls: "kill", href: fight(dernierKill), titre: `${x.kills > 1 ? "Dernier kill" : "First kill"} · ${jour(dernierKill)}` }),
+              stat(chrono(x.kill.fin - x.kill.debut), null, { avant: "kill en", href: fight(x.kill), titre: `First kill · ${jour(x.kill)}` })]
+            : [stat(x.E.length, x.E.length > 1 ? "pulls" : "pull", { href: progressionWcl, titre: "La progression" }),
+              stat(quandCourt(x.dernier.debut), null, { avant: "dernier", href: fight(x.dernier), titre: `Dernier pull · ${jour(x.dernier)}` })])
             : h("span", { class: "pr-rangee-sous" }, "Pas encore pull")),
-        h("div", { class: "pr-col-barres" }, x.E.length ? barresEssais(x.E) : null),
-        h("div", { class: "pr-col-temps", title: x.kill ? "Temps de combat jusqu'au first kill" : "Temps de combat" }, x.E.length ? dureeCombat(x.temps) : ""),
         droite);
-      if (!ouvrable) return ligne;
-      const detail = h("div", { class: "pr-detail" });
-      detail.hidden = true;
-      lignes.set(x, { ligne, detail });
-      return [ligne, detail];
     };
     const rangees = v.boss.map(rangee);
-    if (v.prog) ouvrir(v.prog, true);
     return h("section", { class: "frame pr-raid", id: `pr-raid-${v.raid.id}` },
       h("header", { class: "pr-raid-tete" },
         h("div", { class: "pr-raid-id" }, h("h2", {}, v.raid.nom),
@@ -2007,8 +1931,7 @@
           h("span", { class: "pr-segments", style: { "--n": String(v.total) } }, v.boss.map((x) => h("span", { class: etat(x) }))))),
       mur,
       h("div", { class: "pr-table" },
-        h("div", { class: "pr-rangee pr-entetes", "aria-hidden": "true" }, h("span", {}), h("span", {}, "Boss"), h("span", { class: "pr-col-barres" }, "Pulls"),
-          h("span", { class: "pr-col-temps" }, "Temps"), h("span", { class: "pr-col-etat" }, "État")),
+        h("div", { class: "pr-rangee pr-entetes", "aria-hidden": "true" }, h("span", {}), h("span", {}, "Boss"), h("span", { class: "pr-col-etat" }, "État")),
         rangees),
       lienGuildeWcl(zoneWcl) && v.essaisTotal ? h("p", { class: "pr-raid-pied" }, externe(lienGuildeWcl(zoneWcl), "pr-lien", "Tous les logs sur Warcraft Logs ↗")) : null);
   }
