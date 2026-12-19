@@ -30,7 +30,7 @@
 (() => {
   "use strict";
 
-  const FICHIERS = { site: "site.json", membres: "data/membres.json", metiers: "data/guilde.json", catalogue: "data/catalogue.json", progression: "data/progression.json" };
+  const FICHIERS = { site: "site.json", membres: "data/membres.json", metiers: "data/guilde.json", catalogue: "data/catalogue.json", progression: "data/progression.json", reglement: "reglement.json" };
   const ZIP_DEFAUT = "MetierLBF.zip";
   const ADDON_METIERS = "metier-lbf";           // l'addon des métiers : ses infos viennent aussi de data/guilde.json > addon
   const NOM_ADDON_METIERS = "Métiers LBF";   // repli : le nom affiché vient de site.json, puis de data/guilde.json > addon.nom
@@ -1645,6 +1645,100 @@
       n.texte ? h("p", {}, Array.isArray(n.texte) ? n.texte.join(" ") : String(n.texte)) : null)))) : null;
   }
   // #/addons : les addons de site.json en cartes
+  // ---------------------------------------------------------------- Le règlement de la guilde (#/reglement[/<article>])
+  // reglement.json, lu à la première visite : l'en-tête (intro, valeurs), puis un article à la fois, la liste des articles à gauche
+  // (une rangée qui défile sur téléphone) ; un article choisi remplace le précédent sur place, l'adresse suit sans recharger la page
+  let RG = null;
+  // Le **gras** du texte : des <strong>, jamais de HTML
+  const enGras = (s) => String(s || "").split(/\*\*(.+?)\*\*/g).map((x, i) => (i % 2 ? h("strong", {}, x) : x)).filter((x) => x !== "");
+  const numArticle = (a, k) => (a.fin ? "✦" : String(k + 1).padStart(2, "0"));
+  function pageReglement(p) {
+    const titre = rubrique("reglement").titre;
+    setTitre(titre);
+    const zone = h("div", { class: "rg" }, h("p", { class: "gd-chargement" }, "Ouverture du règlement…"));
+    vue.append(fil(h("span", {}, titre)), zone);
+    (RG ? Promise.resolve(RG) : lire(FICHIERS.reglement).then((d) => (RG = d)))
+      .then((d) => { if (zone.isConnected) dessinerReglement(zone, d, p[0]); })
+      .catch(() => { if (zone.isConnected) fill(zone, cadre(null, h("p", { class: "muted center" }, "Le règlement est introuvable pour l'instant."))); });
+  }
+  function dessinerReglement(zone, d, voulu) {
+    const R = rubrique("reglement");
+    const arts = (Array.isArray(d && d.articles) ? d.articles : []).filter((a) => a && texte(a.id) && texte(a.titre));
+    const tous = d && d.fin && texte(d.fin.id) && texte(d.fin.titre) ? [...arts, { ...d.fin, fin: true }] : arts;
+    if (!tous.length) throw new Error("vide");
+    const valeurs = (Array.isArray(d.valeurs) ? d.valeurs : []).filter((v) => v && texte(v.nom));
+    const tete = h("section", { class: "frame gd-entete rg-tete" },
+      h("div", { class: "gd-tete-metier gd-tete-rubrique" }, R.icone ? icone(R.icone, "xl") : null,
+        h("div", { class: "gd-tete-txt" }, h("h1", {}, R.titre), texte(d.sous) ? h("p", { class: "rg-sous" }, d.sous) : null)),
+      texte(d.intro) ? h("p", { class: "rg-intro" }, enGras(d.intro)) : null,
+      valeurs.length ? h("ul", { class: "rg-valeurs" }, valeurs.map((v) => h("li", {}, v.icone ? icone(v.icone, "sm") : null, v.nom))) : null);
+    const boutons = tous.map((a, k) => h("button", { type: "button", class: `rg-onglet${a.fin ? " fin" : ""}`, role: "tab", "aria-selected": "false", onclick: () => choisir(k, true) },
+      h("span", { class: "rg-num", "aria-hidden": "true" }, numArticle(a, k)), a.icone ? icone(a.icone, "sm") : null, h("span", { class: "rg-onglet-nom" }, a.court || a.titre)));
+    const rail = h("nav", { class: "rg-rail", role: "tablist", "aria-label": "Articles du règlement" },
+      boutons.map((b, k) => (tous[k].fin ? [h("span", { class: "rg-rail-sep", "aria-hidden": "true" }), b] : b)));
+    const article = h("article", { class: "rg-article", role: "tabpanel", "aria-live": "polite" });
+    const corps = h("section", { class: "frame rg-corps" }, rail, article);
+    fill(zone, tete, corps);
+    function choisir(k, clic) {
+      const a = tous[k];
+      boutons.forEach((b, j) => { b.classList.toggle("actif", j === k); b.setAttribute("aria-selected", j === k ? "true" : "false"); });
+      // 19/12 (Melvin) : plus de boutons précédent / suivant sous l'article, la liste de gauche suffit
+      fill(article, a.fin ? motDeLaFin(a) : articleReglement(a, k));
+      // Sur téléphone, l'onglet choisi vient au milieu de la rangée (sans faire bouger la page)
+      if (rail.scrollWidth > rail.clientWidth) {
+        const b = boutons[k].getBoundingClientRect(), r = rail.getBoundingClientRect();
+        rail.scrollTo({ left: rail.scrollLeft + b.left - r.left - (r.width - b.width) / 2, behavior: clic ? "smooth" : "auto" });
+      }
+      if (!clic) return;
+      history.replaceState(null, "", `#/reglement/${encodeURIComponent(a.id)}`);
+      // Un article choisi alors que la page est descendue : elle remonte à son début, sous le menu collant
+      const menu = document.querySelector(".gd-menu"), collant = menu && getComputedStyle(menu).position === "sticky" ? menu.getBoundingClientRect().height : 0;
+      const haut = (rail.scrollWidth > rail.clientWidth ? corps : article).getBoundingClientRect().top;
+      if (haut < collant) window.scrollTo({ top: Math.max(0, window.scrollY + haut - collant - 14) });
+    }
+    choisir(Math.max(0, tous.findIndex((a) => a.id === voulu)), false);
+  }
+  function enteteArticle(a, k) {
+    return h("header", { class: "rg-art-tete" }, h("span", { class: "rg-art-num", "aria-hidden": "true" }, numArticle(a, k)), a.icone ? icone(a.icone, "lg") : null,
+      h("div", {}, h("p", { class: "rg-art-sur" }, a.fin ? "Pour finir" : `Article ${k + 1}`), h("h2", {}, a.titre)));
+  }
+  function articleReglement(a, k) {
+    const B = (Array.isArray(a.blocs) ? a.blocs : []).filter((b) => b && b.type);
+    // Deux listes qui se suivent (« ce qu'on attend », « ce qu'on évite ») se mettent côte à côte ; le reste prend toute la largeur
+    const COLONNE = new Set(["oui", "non", "liste", "horaire"]);
+    const demi = B.map(() => false);
+    for (let i = 0; i < B.length - 1; i++) if (COLONNE.has(B[i].type) && COLONNE.has(B[i + 1].type)) { demi[i] = demi[i + 1] = true; i++; }
+    return h("div", { class: "rg-art" }, enteteArticle(a, k),
+      texte(a.accroche) ? h("p", { class: "rg-accroche" }, enGras(a.accroche)) : null,
+      B.length ? h("div", { class: "rg-blocs" }, B.map((b, i) => blocReglement(b, demi[i]))) : null,
+      texte(a.retenir) ? h("p", { class: "rg-retenir" }, enGras(a.retenir)) : null);
+  }
+  function blocReglement(b, demi) {
+    const cls = (x) => `rg-bloc ${x}${demi ? "" : " plein"}`;
+    const titre = texte(b.titre) ? h("h3", {}, b.titre) : null;
+    const liste = (L) => h("ul", { class: "rg-liste" }, (Array.isArray(L) ? L : []).filter(texte).map((x) => h("li", {}, enGras(x))));
+    if (b.type === "oui" || b.type === "non" || b.type === "liste") return h("div", { class: cls(`rg-${b.type}`) }, titre, liste(b.items));
+    if (b.type === "texte") return h("p", { class: cls("rg-texte") }, enGras(b.texte));
+    if (b.type === "pastilles") return h("div", { class: cls("rg-groupe") }, titre,
+      h("ul", { class: "rg-pastilles" }, (Array.isArray(b.items) ? b.items : []).filter((x) => x && texte(x.texte))
+        .map((x) => h("li", { class: `rg-pastille${x.icone ? " avec-icone" : ""}` }, x.icone ? icone(x.icone, "sm") : null, h("span", {}, enGras(x.texte))))));
+    if (b.type === "cartes") return h("div", { class: cls("rg-cartes") }, (Array.isArray(b.items) ? b.items : []).filter((c) => c && texte(c.titre))
+      .map((c) => h("div", { class: "rg-carte" }, h("div", { class: "rg-carte-tete" }, c.icone ? icone(c.icone, "md") : null, h("h3", {}, c.titre)),
+        texte(c.texte) ? h("p", {}, enGras(c.texte)) : null, Array.isArray(c.items) ? liste(c.items) : null)));
+    if (b.type === "horaire") return h("div", { class: cls("rg-horaire") }, titre,
+      h("div", { class: "rg-jours" }, (Array.isArray(b.jours) ? b.jours : []).filter(texte).map((j) => h("span", { class: "rg-jour" }, j))),
+      texte(b.heures) ? h("p", { class: "rg-heures" }, b.heures) : null, texte(b.note) ? h("p", { class: "rg-note" }, b.note) : null);
+    return null;
+  }
+  function motDeLaFin(a) {
+    return h("div", { class: "rg-art rg-fin" }, enteteArticle(a, 0),
+      (Array.isArray(a.textes) ? a.textes : []).filter(texte).map((t) => h("p", { class: "rg-fin-txt" }, enGras(t))),
+      texte(a.citation) ? h("blockquote", { class: "rg-citation" }, enGras(a.citation)) : null,
+      h("div", { class: "gd-separateur", "aria-hidden": "true" }),
+      texte(a.merci) ? h("p", { class: "rg-merci" }, a.merci) : null,
+      texte(a.final) ? h("p", { class: "rg-final" }, a.final) : null);
+  }
+
   function pageAddons() {
     const titre = rubrique("addons").titre;
     setTitre(titre);
@@ -2261,6 +2355,11 @@
         const A = infoAddon(a.id);
         return lienPanneau(lienAddon(a.id), A.icone, A.nom, A.version ? h("span", { class: "gd-panneau-note" }, A.version) : null, a.id === sous);
       }),
+    },
+    // 19/12 (Melvin : « le règlement de la guilde […] simple, pas 10 millions de trucs à scroll ») : reglement.json, un article à la fois
+    reglement: {
+      titre: "Règlement", href: "#/reglement",
+      routes: { reglement: (p) => pageReglement(p) },
     },
   };
   // Les addons qui ont une page à eux ; les autres prennent la page générique (site.json : icône, nom, ligne, fichier)
