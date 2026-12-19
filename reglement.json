@@ -1,0 +1,217 @@
+{
+  "_meta": {
+    "updated": "2026-12-19",
+    "source": "Règlement de guilde écrit par le maître de guilde (Discord), remis en forme pour le site : même sens, texte resserré, sans la validation propre à Discord"
+  },
+  "sous": "La Bonne Franquette · WoW Forever",
+  "intro": "Pas une guilde **hardcore** ni **militaire** : on garde notre **ambiance conviviale**, notre **entraide** et le **plaisir de jouer ensemble**, tout en se donnant les moyens de **réussir en raid**, et en dehors.",
+  "valeurs": [
+    { "nom": "Convivialité", "icone": "achievement_guildperk_happyhour" },
+    { "nom": "Entraide", "icone": "spell_holy_prayerofhealing" },
+    { "nom": "Respect", "icone": "spell_holy_prayerofspirit" },
+    { "nom": "Progresser ensemble", "icone": "inv_misc_head_dragon_01" }
+  ],
+  "articles": [
+    {
+      "id": "etat-d-esprit",
+      "titre": "Notre état d'esprit",
+      "court": "État d'esprit",
+      "icone": "spell_holy_prayerofspirit",
+      "accroche": "**Une guilde chill, mais impliquée** : on est là pour jouer ensemble, partager de bons moments et progresser dans une ambiance agréable.",
+      "blocs": [
+        { "type": "oui", "titre": "Ce qu'on attend", "items": [
+          "**Respecter** chaque membre, quels que soient son expérience et son niveau de jeu.",
+          "Accepter les **erreurs** et les **conseils** dans un esprit constructif.",
+          "Écouter les **consignes** des responsables et des raid leaders en combat.",
+          "Participer à **l'effort collectif**, sans laisser les autres faire le travail à sa place."
+        ] },
+        { "type": "non", "titre": "Ce qu'on évite", "items": [
+          "Les comportements **toxiques**.",
+          "Les **reproches** inutiles.",
+          "Les **règlements de comptes**."
+        ] }
+      ],
+      "retenir": "Pas besoin d'être parfait : de la **bonne volonté**, du **respect** et l'envie de **progresser ensemble**."
+    },
+    {
+      "id": "vie-de-guilde",
+      "titre": "La vie de guilde",
+      "court": "Vie de guilde",
+      "icone": "achievement_guildperk_happyhour",
+      "accroche": "La Bonne Franquette ne se résume pas à son **roster de raid** : chacun doit pouvoir y trouver **sa place**, qu'il raide souvent ou qu'il profite du jeu autrement.",
+      "blocs": [
+        { "type": "pastilles", "titre": "La guilde, c'est aussi", "items": [
+          { "texte": "Les donjons", "icone": "inv_misc_key_10" },
+          { "texte": "Le leveling", "icone": "achievement_level_10" },
+          { "texte": "Les métiers", "icone": "trade_blacksmithing" },
+          { "texte": "Les sorties improvisées", "icone": "ability_mount_ridinghorse" },
+          { "texte": "Les événements", "icone": "inv_misc_missilesmall_red" }
+        ] },
+        { "type": "texte", "texte": "Chacun participe **selon ses envies et ses disponibilités** : personne n'est obligé d'être connecté en permanence ni de suivre toutes les activités." }
+      ],
+      "retenir": "Nous sommes **une guilde avant d'être un roster**. C'est cette convivialité qui fait notre identité."
+    },
+    {
+      "id": "entraide",
+      "titre": "Entraide et contribution",
+      "court": "Entraide",
+      "icone": "spell_holy_prayerofhealing",
+      "accroche": "**L'entraide** fait partie de nos valeurs : chacun contribue à sa manière, selon son temps de jeu, ses métiers et ses possibilités.",
+      "blocs": [
+        { "type": "pastilles", "titre": "Contribuer, c'est par exemple", "items": [
+          { "texte": "Aider en **quête** ou en **donjon**", "icone": "inv_misc_key_03" },
+          { "texte": "Partager des **conseils**", "icone": "inv_misc_book_09" },
+          { "texte": "**Fabriquer** de l'équipement", "icone": "trade_blacksmithing" },
+          { "texte": "Fournir des **composants**", "icone": "inv_misc_bag_10" },
+          { "texte": "Aider à **préparer les raids**", "icone": "inv_potion_62" },
+          { "texte": "Accompagner qui découvre une **classe**, une **spé** ou un **contenu**", "icone": "spell_holy_heroism" }
+        ] },
+        { "type": "texte", "texte": "**Aucun quota** de farm ni de ressources : il s'agit simplement d'apporter **sa pierre à l'édifice**, dans la mesure de ses moyens." }
+      ],
+      "retenir": "L'entraide marche **dans les deux sens** : on reçoit de l'aide, et on en donne quand on peut. C'est ensemble qu'on construit un groupe **solide et durable**."
+    },
+    {
+      "id": "preparation",
+      "titre": "Préparation du personnage",
+      "court": "Préparation",
+      "icone": "inv_potion_62",
+      "accroche": "Chaque joueur qui vient en raid arrive avec un **personnage préparé**.",
+      "blocs": [
+        { "type": "liste", "titre": "Avant le raid", "items": [
+          "**Consommables** adaptés au raid : potions, élixirs, flacons si disponibles.",
+          "**Nourriture** à bonus quand elle est utile.",
+          "**Enchantements** adaptés à son équipement.",
+          "**Gemmes**, si le contenu et l'équipement de Forever en proposent.",
+          "**Équipement**, **talents** et **compétences** adaptés à son rôle et au contenu."
+        ] },
+        { "type": "texte", "texte": "Personne n'a à investir autant que les autres : chacun fait **de son mieux** selon son temps de jeu. Mais venir sans préparation quand elle était possible, c'est **faire peser l'effort sur le groupe**." }
+      ],
+      "retenir": "Être chill ne signifie pas venir **les mains dans les poches**."
+    },
+    {
+      "id": "horaires",
+      "titre": "Horaires et ponctualité",
+      "court": "Horaires",
+      "icone": "inv_misc_pocketwatch_01",
+      "accroche": "Être à l'heure, c'est **respecter les autres** : un raid se prépare ensemble.",
+      "blocs": [
+        { "type": "horaire", "titre": "Raids officiels", "jours": ["Mercredi", "Dimanche"], "heures": "20 h 45 – 23 h 30", "note": "L'horaire exact de chaque soirée est dans son Raid-Helper." },
+        { "type": "liste", "titre": "Les soirs de raid", "items": [
+          "Être **connecté à l'heure** et prêt à partir.",
+          "Préparer son personnage et ses consommables **avant** la soirée.",
+          "**Prévenir** les responsables d'un retard ou d'une absence, dès que possible.",
+          "Ne **s'inscrire** que si l'on pense venir, et tenir son engagement."
+        ] }
+      ],
+      "retenir": "Les retards et les absences **non signalés** compliquent l'organisation et pénalisent **tout le groupe**."
+    },
+    {
+      "id": "double-spe",
+      "titre": "Double spécialisation",
+      "court": "Double spé",
+      "icone": "ability_dualwield",
+      "accroche": "La **polyvalence** est un vrai atout en raid : avec la double spécialisation, préparer une **seconde spé viable** est encouragé, pour qui en a la possibilité.",
+      "blocs": [
+        { "type": "pastilles", "titre": "Ça permet de", "items": [
+          { "texte": "Mieux gérer les **absences**" },
+          { "texte": "Répondre aux besoins du **roster**" },
+          { "texte": "S'adapter à certaines **rencontres**" }
+        ] },
+        { "type": "texte", "texte": "Rien n'est **imposé** : personne n'a à jouer plusieurs rôles en permanence ni à sacrifier sa **spé principale**. Un dépannage ponctuel, quand c'est possible, est **toujours apprécié**." }
+      ],
+      "retenir": "Polyvalence **encouragée**, entraide **valorisée**, communication **essentielle**."
+    },
+    {
+      "id": "loots",
+      "titre": "Attribution des loots",
+      "court": "Loots",
+      "icone": "inv_box_02",
+      "accroche": "Les équipements doivent nous aider à **progresser ensemble**, pas créer des tensions : un système aussi **clair** et **équitable** que possible.",
+      "blocs": [
+        { "type": "cartes", "items": [
+          { "titre": "Loots courants", "icone": "inv_misc_bag_10", "texte": "Attribués selon le **système annoncé avant la sortie**. Chacun le connaît et s'y conforme." },
+          { "titre": "Objets majeurs", "icone": "inv_sword_39", "texte": "Pour les objets qui pèsent sur la progression, les officiers peuvent prévoir une **attribution spécifique**, si elle a été **annoncée au préalable**." },
+          { "titre": "Spé secondaire", "icone": "inv_shield_06", "texte": "En priorité à qui va **vraiment jouer** cette spé et en faire profiter le raid. Pas d'objet donné « **au cas où** »." }
+        ] },
+        { "type": "pastilles", "titre": "Pour un objet majeur, on regarde", "items": [
+          { "texte": "Son **utilité** pour le raid" },
+          { "texte": "La **présence** et la **régularité**" },
+          { "texte": "La **préparation** et **l'investissement**" },
+          { "texte": "**L'implication** dans la guilde" }
+        ] },
+        { "type": "texte", "texte": "Le but n'est ni de récompenser seulement les plus présents, ni de créer une **compétition** : les décisions suivent les besoins du groupe. Les modalités précises suivront le **système de loot** retenu sur Forever." }
+      ],
+      "retenir": "**Transparence**, **dialogue** et **intérêt collectif** au cœur de chaque décision."
+    },
+    {
+      "id": "communication",
+      "titre": "Communication",
+      "court": "Communication",
+      "icone": "ability_warrior_battleshout",
+      "accroche": "Bien communiquer, c'est **anticiper les problèmes** et trouver des solutions sans pénaliser le groupe.",
+      "blocs": [
+        { "type": "liste", "titre": "Au quotidien", "items": [
+          "Suivre les **annonces** publiées sur Discord.",
+          "Respecter les **consignes** pendant les raids.",
+          "Utiliser les **bons canaux** pour les questions, les discussions et les spoilers.",
+          "Exprimer ses difficultés ou ses désaccords **calmement**, plutôt **en dehors du raid** quand rien n'urge."
+        ] }
+      ]
+    },
+    {
+      "id": "officiers",
+      "titre": "Officiers et désaccords",
+      "court": "Officiers",
+      "icone": "inv_misc_symbolofkings_01",
+      "accroche": "Les officiers font **vivre la guilde** : activités, préparation des raids, suivi du roster, difficultés à régler et décisions pour la progression.",
+      "blocs": [
+        { "type": "cartes", "items": [
+          { "titre": "Les officiers", "icone": "inv_misc_symbolofkings_01", "items": [
+            "Décident dans **l'intérêt de la guilde**, avec **équité**.",
+            "**Écoutent** les membres.",
+            "**Expliquent** leurs décisions quand c'est possible.",
+            "Cherchent des **solutions constructives**."
+          ] },
+          { "titre": "Chaque membre", "icone": "achievement_guildperk_everybodysfriend", "items": [
+            "Peut donner son **avis** et proposer des **améliorations**.",
+            "Peut être en **désaccord** : c'est légitime, et ça fait avancer.",
+            "Règle une difficulté par une **discussion calme**, avec la personne ou un officier, **en privé** si besoin."
+          ] }
+        ] },
+        { "type": "non", "titre": "Ce qu'on évite", "items": [
+          "Les **polémiques publiques**, les **accusations** et les **règlements de comptes**, sur Discord comme en plein raid."
+        ] }
+      ],
+      "retenir": "Être officier ne signifie pas **avoir toujours raison**, et être membre ne signifie pas **devoir garder le silence**."
+    },
+    {
+      "id": "evolution",
+      "titre": "Évolution du règlement",
+      "court": "Évolution",
+      "icone": "inv_feather_05",
+      "accroche": "Ce règlement pose un **cadre commun** pour notre aventure sur Forever. Il peut **évoluer**.",
+      "blocs": [
+        { "type": "pastilles", "titre": "Selon", "items": [
+          { "texte": "Le **contenu**" },
+          { "texte": "Les besoins du **roster**" },
+          { "texte": "Le fonctionnement du **serveur**" },
+          { "texte": "Les **retours** des membres" }
+        ] },
+        { "type": "texte", "texte": "Toute modification importante sera **annoncée à la guilde**, et chacun peut **proposer des améliorations**." }
+      ]
+    }
+  ],
+  "fin": {
+    "id": "le-mot-de-la-fin",
+    "titre": "Le mot de la fin",
+    "court": "Le mot de la fin",
+    "icone": "inv_drink_05",
+    "textes": [
+      "Nous avons choisi de jouer ensemble pour une même envie : **profiter de WoW**, **avancer en PvE** et construire une aventure de guilde **dans la bonne humeur**.",
+      "Pas de recherche de perfection, pas de connexion qui devient une obligation : un groupe de joueurs **sur qui compter**, qui **respectent les autres** et ont envie de **faire avancer le collectif**."
+    ],
+    "citation": "Une guilde chill, ce n'est pas une guilde sans règles. C'est une guilde où l'on peut jouer **sérieusement** sans se prendre **au sérieux**.",
+    "merci": "Merci à tous pour votre confiance, votre investissement et votre bonne humeur.",
+    "final": "Longue vie à La Bonne Franquette !"
+  }
+}
