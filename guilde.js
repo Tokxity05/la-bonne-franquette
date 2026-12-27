@@ -891,7 +891,8 @@
     if (!L.length) return null;
     L.sort((a, b) => (b.pretes > 0) - (a.pretes > 0) || a.qui[0].st.reste - b.qui[0].st.reste || a.r.n.localeCompare(b.r.n, "fr"));
     // Melvin (20/11) : un titre court, rien dessous. Melvin (09/12) : une recette par ligne, ses noms en face ; au-delà de trois, les deux premiers
-    // (les prêtes d'abord) et « +N », qui déplie les autres sous la ligne (un clic sur la ligne aussi)
+    // (les prêtes d'abord) et « +N », qui montre les autres à leur suite (un clic sur la ligne aussi). Melvin (27/12) : une fois les noms affichés,
+    // « +N » n'a plus de sens, le bouton passe au bout de la rangée et dit « Réduire »
     const etat = ({ st, sait }) => (st.pret ? "prête" : sait ? st.texte.replace(/^Prête dans /, "dans ") : "pas relevée");
     const classeQui = (e) => `gd-recharge${e.st.pret ? " pret" : e.sait ? "" : " inconnue"}`;
     const pastilleQui = (e, id) => {
@@ -909,28 +910,34 @@
           h("div", { class: "gd-rch-qui" }, vus.map((e) => pastilleQui(e, id))));
         if (!autres.length) return ligne;
         const cle = `gd-rch-plus-${++n}`;
-        const plus = h("div", { class: "gd-rch-plus", id: cle, hidden: true }, autres.map((e) => pastilleQui(e, id)));
-        // Au survol de « +N », une bulle avec les autres et leur état ; au clic (et au doigt), ils se déplient sous la ligne
+        const suite = autres.map((e) => pastilleQui(e, id));
+        for (const el of suite) el.hidden = true;
+        // Au survol de « +N », une bulle avec les autres et leur état ; au clic (et au doigt), ils suivent les deux premiers
         const classeB = (e) => `gd-rch-b${e.st.pret ? " pret" : e.sait ? "" : " inconnue"}`;
         const bulle = h("span", { class: "gd-rch-bulle", "aria-hidden": "true" }, autres.map((e) => {
           const et = h("span", { class: "gd-rch-b-etat" }, etat(e));
           const el = h("span", { class: classeB(e) }, h("span", { class: classeCss(e.m) }, e.m.nom), et);
           return vivant(el, () => { e.st = etatRecharge(e.m, id); el.className = classeB(e); et.textContent = etat(e); });
         }));
+        const mot = document.createTextNode("");
         const bouton = h("button", { type: "button", class: "gd-rch-n", "aria-expanded": "false", "aria-controls": cle },
-          `+${autres.length}`, h("span", { class: "gd-rch-fleche", "aria-hidden": "true" }, "▾"), bulle);
+          mot, h("span", { class: "gd-rch-fleche", "aria-hidden": "true" }, "▾"), bulle);
+        let ouverte = false;
         const peindreBouton = () => {
-          bouton.classList.toggle("pret", autres.some((e) => etatRecharge(e.m, id).pret));
-          bouton.setAttribute("aria-label", `${pl(autres.length, "autre")} : ${autres.map((e) => `${e.m.nom}, ${etat({ ...e, st: etatRecharge(e.m, id) })}`).join(" ; ")}`);
+          mot.nodeValue = ouverte ? "Réduire" : `+${autres.length}`;
+          bouton.setAttribute("aria-expanded", String(ouverte));
+          bouton.classList.toggle("pret", !ouverte && autres.some((e) => etatRecharge(e.m, id).pret));
+          bouton.setAttribute("aria-label", ouverte ? "Réduire" : `${pl(autres.length, "autre")} : ${autres.map((e) => `${e.m.nom}, ${etat({ ...e, st: etatRecharge(e.m, id) })}`).join(" ; ")}`);
         };
         peindreBouton();
         vivant(bouton, peindreBouton);
-        const basculer = () => { const ouvrir = plus.hidden; plus.hidden = !ouvrir; bouton.setAttribute("aria-expanded", String(ouvrir)); ligne.classList.toggle("ouverte", ouvrir); };
+        const basculer = () => { ouverte = !ouverte; for (const el of suite) el.hidden = !ouverte; ligne.classList.toggle("ouverte", ouverte); peindreBouton(); };
         bouton.addEventListener("click", basculer);
         ligne.classList.add("a-plus");
         ligne.addEventListener("click", (ev) => { if (!ev.target.closest("a, button")) basculer(); });
-        ligne.querySelector(".gd-rch-qui").append(bouton);
-        ligne.append(plus);
+        const rangee = ligne.querySelector(".gd-rch-qui");
+        rangee.id = cle;
+        rangee.append(...suite, bouton);
         return ligne;
       })));
   }
