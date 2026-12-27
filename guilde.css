@@ -1143,16 +1143,17 @@ kbd {
 .gd-rch-recette:hover { text-decoration: none; }
 .gd-rch-recette:hover .gd-res-nom { text-decoration: underline; }
 .gd-rch-qui { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-/* Au-delà de trois noms : « +N » déplie les autres sous la ligne, alignés sur la colonne des noms */
+/* Au-delà de trois noms : « +N » montre les autres à leur suite, puis devient « Réduire » au bout de la rangée */
 .gd-rch-ligne.a-plus { cursor: pointer; }
 .gd-rch-ligne.ouverte { background: var(--survol); }
+.gd-rch-ligne.ouverte .gd-rch-qui { flex: 99 1 330px; }
+.gd-rch-qui [hidden] { display: none; }
+@media (max-width: 680px) { .gd-rch-ligne.ouverte .gd-rch-qui { flex-basis: 100%; justify-content: flex-start; } }
 .gd-rch-n { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; font: inherit; font-size: .78rem; font-weight: 600; color: var(--texte-2); background: rgba(255, 255, 255, .04); border: 1px solid var(--ligne-forte); border-radius: 999px; cursor: pointer; transition: filter .2s, border-color .2s; }
 .gd-rch-n:hover { filter: brightness(1.25); }
 .gd-rch-n.pret { color: var(--ok); border-color: rgba(110, 231, 168, .32); }
 .gd-rch-fleche { display: inline-block; transition: transform .2s; }
 .gd-rch-n[aria-expanded="true"] .gd-rch-fleche { transform: rotate(180deg); }
-.gd-rch-plus { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.gd-rch-plus[hidden] { display: none; }
 /* La bulle de « +N » : sous le bouton, calée à droite ; le cadre qui la porte passe devant le suivant (verre = contexte d'empilement) */
 .gd-rch-n { position: relative; }
 .frame:has(.gd-rch-n:hover, .gd-rch-n:focus-visible) { z-index: 3; }
