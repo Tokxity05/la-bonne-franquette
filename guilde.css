@@ -544,12 +544,21 @@ a.q-common:hover, a.q-uncommon:hover, a.q-rare:hover, a.q-epic:hover { text-deco
 .gd-prog-boss img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gd-prog-boss .rien img { filter: grayscale(1) brightness(.4); }
 .gd-prog-boss .tue { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px rgba(233, 199, 126, .7); }
-.gd-prog-boss .encours { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px var(--turquoise); }
-.gd-prog-ligne { margin-top: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: .84rem; color: var(--texte-2); }
-.gd-prog-mot { font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--texte-3); }
-.gd-prog-mot.encours { color: var(--turquoise); }
-.gd-prog-mot.tue { color: var(--or); }
-.gd-prog-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gd-prog-boss .encours { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px #e0523f; }
+.gd-prog-ligne { margin-top: auto; padding-top: 4px; font-size: .84rem; color: var(--texte-2); }
+/* Le boss du moment en cadre de cible, comme en jeu : portrait rond cerclé, nom, barre de vie au meilleur pull */
+.gd-cible { display: flex; align-items: center; }
+.gd-cible-tete { position: relative; z-index: 1; flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 50%; background: #0a1020; border: 2px solid #d9b25f; box-shadow: 0 0 0 1px #000, 0 3px 10px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .7); }
+.gd-cible-tete img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gd-cible-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-left: 11px; }
+.gd-cible-nom { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.gd-cible-nom b { overflow: hidden; font-size: .92rem; font-weight: 600; color: var(--ivoire); white-space: nowrap; text-overflow: ellipsis; }
+.gd-cible small { flex: none; font-size: .76rem; color: var(--texte-3); }
+.gd-cible.mort small { color: var(--texte-2); }
+.gd-cible-vie { position: relative; height: 19px; margin-left: -17px; overflow: hidden; border-radius: 2px 5px 5px 2px; background: #10060a; border: 1px solid #000; box-shadow: 0 0 0 1px rgba(217, 178, 95, .55); }
+.gd-cible-vie i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #f0604a 0%, #c62f22 45%, #8d1712 100%); box-shadow: 1px 0 0 rgba(255, 210, 180, .55); }
+.gd-cible-vie span { position: absolute; inset: 0 8px 0 23px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .76rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.gd-cible-vie em { font-style: normal; font-weight: 600; color: #ffe3da; }
 .gd-prog-date { color: var(--texte-3); }
 .gd-prog-raid.vierge .gd-prog-raid-nom, .gd-prog-raid.vierge .gd-prog-n { color: var(--texte-3); }
 
@@ -1410,10 +1419,8 @@ a.ar-metier:hover .ar-metier-nom { color: var(--turquoise-vif); }
 .gd-fait.or dd { color: var(--or-pale); }
 
 /* --- Le boss en prog de chaque raid (pastille qui pulse) et le détail d'un boss, ouvert sous sa ligne */
-.pr-prog { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 1px 9px 1px 7px; vertical-align: 2px; font-size: .62rem; font-weight: 700;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--turquoise-vif); background: var(--turquoise-voile); border: 1px solid rgba(79, 217, 207, .35); border-radius: 999px; }
-.pr-direct { width: 7px; height: 7px; border-radius: 50%; background: var(--turquoise); box-shadow: 0 0 0 0 rgba(79, 217, 207, .6); animation: pr-pouls 2.4s ease-out infinite; }
-@keyframes pr-pouls { 0% { box-shadow: 0 0 0 0 rgba(79, 217, 207, .55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(79, 217, 207, 0); } }
+.pr-prog { display: inline-block; margin-left: 10px; padding: 1px 9px 2px; vertical-align: 2px; font-size: .74rem; font-weight: 600; color: #ffd9cf; background: linear-gradient(180deg, #b03024, #7d1610);
+  border: 1px solid #000; border-radius: 4px; box-shadow: 0 0 0 1px rgba(217, 178, 95, .5); }
 
 /* --- Un raid : son nom, sa taille, le compteur des boss tués */
 .pr-raid { padding: 22px 24px 18px; }
@@ -1662,7 +1669,7 @@ a.pr-joueur:hover img { transform: scale(1.15); box-shadow: 0 0 0 2px var(--turq
   .pr-soiree-boss { grid-column: 2 / 3; grid-row: 2; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pr-direct, .pr-boss.eclaire { animation: none; }
+  .pr-boss.eclaire { animation: none; }
   .pr-pull, .pr-joueur img, .pr-joueur-bulle { transition: none; }
   .pr-pull:hover, .pr-joueur:hover img, .pr-joueur:focus-visible img { transform: none; }
   .pr-rangee:hover .pr-tue::after { transition: none; }
