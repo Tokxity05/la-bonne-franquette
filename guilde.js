@@ -519,8 +519,8 @@
       h("span", { class: "gd-cible-corps" }, reste));
     const vie = v.prog && v.prog.meilleur ? v.prog.meilleur.pct : null;
     const ligne = v.prog ? cadre(v.prog, "vivant",
-      h("span", { class: "gd-cible-nom" }, h("b", {}, v.prog.b.nom)),
-      vie != null ? h("span", { class: "gd-cible-vie", title: `Meilleur pull : ${pourcent(vie)}` }, h("i", { style: { width: `${Math.max(2, Math.min(100, vie))}%` } }), h("span", {}, h("em", {}, "Prochain down"), pourcent(vie))) : h("small", {}, "Prochain down"))
+      h("span", { class: "gd-cible-sur" }, "Prochain boss"), h("span", { class: "gd-cible-nom" }, h("b", {}, v.prog.b.nom)),
+      vie != null ? h("span", { class: "gd-cible-vie", title: `Meilleur pull : ${pourcent(vie)}` }, h("i", { style: { width: `${Math.max(2, Math.min(100, vie))}%` } }), h("span", {}, pourcent(vie))) : null)
       : derniers.length ? cadre(derniers[0], "mort", h("span", { class: "gd-cible-nom" }, h("b", {}, derniers[0].b.nom)),
         h("small", {}, `${v.tues === v.total ? "Raid clean" : "Dernier down"} · ${jourFr(fJourMois, new Date(derniers[0].kill.debut))}`))
       : h("span", { class: "gd-prog-date" }, "Pas encore de log");
@@ -1027,7 +1027,7 @@
   function lignesNouveautes() {
     const L = [], parCle = new Map();
     for (const g of groupesHistorique()) {
-      if (g.type === "arrivee") { L.push({ type: "arrivee", jour: g.jour, qui: [g.qui] }); continue; }
+      if (g.type === "arrivee") continue;  // 29/12 (Melvin : « c'est pas du tout les derniers trucs qu'ils ont appris ») : que des recettes apprises
       for (const r of g.recettes) {
         if (!r.id || !D.recettes[r.id]) continue;
         const cle = `${g.jour}\n${r.id}`;
@@ -1038,8 +1038,8 @@
         L.push(l);
       }
     }
-    const niveau = (l) => (l.type === "recette" ? D.recettes[l.id].s || 0 : 0);
-    const avant = (a, b) => (b.type === "arrivee") - (a.type === "arrivee") || b.neuf - a.neuf || niveau(b) - niveau(a);
+    const niveau = (l) => D.recettes[l.id].s || 0;
+    const avant = (a, b) => b.neuf - a.neuf || niveau(b) - niveau(a);
     // le rang de chaque ligne parmi celles de son membre, le même jour
     const parMembre = new Map();
     for (const l of L) {
@@ -1057,11 +1057,6 @@
       return x ? h("a", { class: `gd-nv-qui ${classeCss(x)}`, href: lienMembre(x) }, nom) : h("b", { class: "gd-nv-qui" }, nom);
     };
     const qui = l.qui.flatMap((n, i) => [i ? (i === l.qui.length - 1 ? " et " : ", ") : null, nomQui(n)]);
-    if (l.type === "arrivee") {
-      const x = membreDe(l.qui[0]);
-      const ic = x && Array.isArray(x.metiers) && x.metiers.length ? iconeMetier(x.metiers[0].cle) : "inv_misc_book_11";
-      return h("li", { class: "gd-nv arrivee" }, h("span", { class: "gd-nv-texte" }, icone(ic, "xs"), " ", qui, " partage maintenant ses métiers"), date);
-    }
     const r = D.recettes[l.id];
     return h("li", { class: `gd-nv${l.neuf ? " neuf" : ""}` },
       h("span", { class: "gd-nv-texte" },
@@ -2204,7 +2199,7 @@
         h("div", { class: `pr-rangee ${etat(x)}` },
           h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
           h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
-            v.prog === x ? h("span", { class: "pr-prog" }, "Prochain down") : null),
+            v.prog === x ? h("span", { class: "pr-prog" }, "Prochain boss") : null),
             x.E.length ? compteurs(x.E.length, x.kills, il) : h("span", { class: "pr-rangee-sous" }, "Pas encore pull")),
           droite),
         L.length ? tuilesDu(L) : null);
