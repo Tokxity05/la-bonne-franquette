@@ -512,11 +512,18 @@
     const etat = (x) => (x.kill ? "tue" : x.E.length ? "encours" : "rien");
     const ordre = v.raid.boss.map((b) => v.boss.find((x) => x.b === b)).filter(Boolean);
     const derniers = v.boss.filter((x) => x.kill).sort((a, c) => c.kill.debut - a.kill.debut);
-    const ligne = v.prog ? [h("span", { class: "gd-prog-mot encours" }, "En prog"), v.prog.b.nom,
-      v.prog.meilleur ? h("span", { class: `gd-prog-pct wcl-${rarete(v.prog.meilleur.pct)}` }, pourcent(v.prog.meilleur.pct)) : null]
-      : v.total && v.tues === v.total ? [h("span", { class: "gd-prog-mot tue" }, "Clean")]
-      : derniers.length ? [h("span", { class: "gd-prog-mot tue" }, "Dernier down"), derniers[0].b.nom, h("span", { class: "gd-prog-date" }, jourFr(fJourMois, new Date(derniers[0].kill.debut)))]
-      : [h("span", { class: "gd-prog-mot" }, "Pas encore de log")];
+    // 29/12 (Melvin : « en prog, ça fait pas gamer », « c'est horriblement moche ») : le boss du moment en cadre de cible, comme en jeu : son portrait,
+    // son nom et la vie qui lui restait au meilleur pull ; sans boss en cours, le dernier down
+    const cadre = (x, cls, ...reste) => h("span", { class: `gd-cible ${cls}` },
+      h("span", { class: "gd-cible-tete", "aria-hidden": "true" }, h("img", { src: imageBoss(x.b, "icone"), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", onerror() { this.remove(); } })),
+      h("span", { class: "gd-cible-corps" }, reste));
+    const vie = v.prog && v.prog.meilleur ? v.prog.meilleur.pct : null;
+    const ligne = v.prog ? cadre(v.prog, "vivant",
+      h("span", { class: "gd-cible-nom" }, h("b", {}, v.prog.b.nom)),
+      vie != null ? h("span", { class: "gd-cible-vie", title: `Meilleur pull : ${pourcent(vie)}` }, h("i", { style: { width: `${Math.max(2, Math.min(100, vie))}%` } }), h("span", {}, h("em", {}, "Prochain down"), pourcent(vie))) : h("small", {}, "Prochain down"))
+      : derniers.length ? cadre(derniers[0], "mort", h("span", { class: "gd-cible-nom" }, h("b", {}, derniers[0].b.nom)),
+        h("small", {}, `${v.tues === v.total ? "Raid clean" : "Dernier down"} · ${jourFr(fJourMois, new Date(derniers[0].kill.debut))}`))
+      : h("span", { class: "gd-prog-date" }, "Pas encore de log");
     return h("a", { class: `gd-prog-raid${v.total && v.tues === v.total ? " fini" : v.essaisTotal ? "" : " vierge"}`, href: `#/progression/${encodeURIComponent(v.raid.id)}` },
       h("span", { class: "gd-prog-raid-tete" }, h("span", { class: "gd-prog-raid-nom" }, v.raid.nom), h("span", { class: "gd-prog-taille", title: `Raid ${v.taille}` }, `R${v.taille}`),
         h("b", { class: "gd-prog-n", "aria-label": `${v.tues} boss down sur ${v.total}` }, v.tues, h("small", {}, `/${v.total}`))),
@@ -2197,7 +2204,7 @@
         h("div", { class: `pr-rangee ${etat(x)}` },
           h("span", { class: "pr-rangee-ic" }, iconeBoss(x.b)),
           h("div", { class: "pr-rangee-id" }, h("span", { class: "pr-rangee-nom" }, x.b.nom,
-            !x.kill && x.E.length ? h("span", { class: "pr-prog" }, h("span", { class: "pr-direct", "aria-hidden": "true" }), "En progress") : null),
+            v.prog === x ? h("span", { class: "pr-prog" }, "Prochain down") : null),
             x.E.length ? compteurs(x.E.length, x.kills, il) : h("span", { class: "pr-rangee-sous" }, "Pas encore pull")),
           droite),
         L.length ? tuilesDu(L) : null);
